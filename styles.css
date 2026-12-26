@@ -1,0 +1,4 @@
+/* NovaOS stylesheet entry — modular layers for maintainability. */
+@import url("css/base.css");
+@import url("css/shell.css");
+@import url("css/apps.css");

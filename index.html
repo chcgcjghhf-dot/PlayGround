@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#071226">
+  <meta name="description" content="NovaOS 11 — a complete Windows-style desktop experience with files, a real web browser, games, and a virtual trackpad.">
+  <title>NovaOS 11</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%2360a5fa'/%3E%3Cstop offset='1' stop-color='%234338ca'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M18 44V20l14 14 14-14v24' fill='none' stroke='white' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-os="boot" data-wallpaper="aurora">
+
+  <!-- ══════════════ BOOT LOADER ══════════════ -->
+  <section id="bootScreen" class="boot-screen" aria-label="NovaOS boot loader">
+    <div class="post-view boot-view" data-boot-view="post">
+      <div class="post-grid" aria-hidden="true"></div>
+      <header class="post-header">
+        <div class="post-brand"><span class="post-mark">N</span><span>NOVACORE<small>UEFI FIRMWARE</small></span></div>
+        <span class="post-version">v4.2.1</span>
+      </header>
+      <div class="post-main">
+        <div class="post-ring"><span class="post-ring-core">N</span></div>
+        <p class="eyebrow">NovaBook Pro 14 · Serial NV14-0826-AX</p>
+        <h1>Initializing system firmware</h1>
+        <div class="post-log" id="postLog" aria-live="polite"></div>
+      </div>
+      <footer class="post-footer">
+        <span><kbd>DEL</kbd> Firmware settings</span>
+        <span><kbd>F12</kbd> Boot menu</span>
+        <button class="boot-skip" id="skipPost" type="button">Skip <span aria-hidden="true">→</span></button>
+      </footer>
+    </div>
+
+    <div class="bootmenu-view boot-view hidden" data-boot-view="menu">
+      <header class="bm-header">
+        <div class="bm-brand"><span class="bm-logo">N</span><div><strong>NovaBoot</strong><small>Boot Manager 2.4</small></div></div>
+        <div class="bm-countdown">Auto-boot in <strong id="bootCountdown">6</strong>s</div>
+      </header>
+      <div class="bm-layout">
+        <div class="bm-main">
+          <p class="eyebrow">Choose an operating system</p>
+          <h1>Boot Manager</h1>
+          <div class="boot-options" id="bootOptions" role="listbox" aria-label="Boot entries">
+            <button class="boot-option selected" data-boot="0" role="option" aria-selected="true" type="button">
+              <span class="boot-option-logo nova">N</span>
+              <span class="boot-option-text"><strong>NovaOS 11</strong><small>Home Edition · Kernel 7.4.2-nova · Volume NV-OS</small></span>
+              <span class="boot-option-tag">Default</span>
+            </button>
+            <button class="boot-option" data-boot="1" role="option" aria-selected="false" type="button">
+              <span class="boot-option-logo safe">N</span>
+              <span class="boot-option-text"><strong>NovaOS 11 <em>(Safe mode)</em></strong><small>Minimal drivers · Reduced visual effects</small></span>
+            </button>
+            <button class="boot-option" data-boot="2" role="option" aria-selected="false" type="button">
+              <span class="boot-option-logo mem">M</span>
+              <span class="boot-option-text"><strong>Memory diagnostic</strong><small>NovaCore extended memory test</small></span>
+            </button>
+          </div>
+          <div class="bm-actions">
+            <button class="btn-primary" id="bootNow" type="button">Boot NovaOS <span aria-hidden="true">→</span></button>
+            <span class="bm-hint"><kbd>↑</kbd><kbd>↓</kbd> Select <span class="dot">·</span> <kbd>Enter</kbd> Boot</span>
+          </div>
+        </div>
+        <aside class="bm-side">
+          <div class="bm-side-card">
+            <div class="bm-side-title"><span class="status-dot"></span> System overview</div>
+            <dl>
+              <div><dt>Firmware</dt><dd>NovaCore UEFI 4.2.1</dd></div>
+              <div><dt>Secure Boot</dt><dd><span class="ok">Enabled</span></dd></div>
+              <div><dt>Processor</dt><dd>NovaCore i9 · 12 cores</dd></div>
+              <div><dt>Memory</dt><dd>16 GB LPDDR5 · 6400 MT/s</dd></div>
+              <div><dt>Graphics</dt><dd>NovaGraphics Iris Xe</dd></div>
+              <div><dt>Storage</dt><dd>NVMe SSD 512 GB</dd></div>
+              <div><dt>Boot device</dt><dd>UEFI: NVMe0.1</dd></div>
+            </dl>
+          </div>
+          <div class="bm-side-card subtle">
+            <div class="bm-side-title">Boot health</div>
+            <div class="health-row"><span>Last boot</span><strong>Successful</strong></div>
+            <div class="health-bar"><span style="width: 94%"></span></div>
+            <small>All startup components verified by NovaShield.</small>
+          </div>
+        </aside>
+      </div>
+      <footer class="bm-footer">
+        <span><kbd>Esc</kbd> Cancel</span>
+        <span><kbd>F1</kbd> Help</span>
+        <span class="bm-footer-right"><span class="status-dot"></span> Boot menu ready</span>
+      </footer>
+    </div>
+
+    <div class="splash-view boot-view hidden" data-boot-view="splash">
+      <div class="splash-glow" aria-hidden="true"></div>
+      <div class="splash-center">
+        <div class="splash-logo"><span>N</span></div>
+        <h1>NovaOS <span>11</span></h1>
+        <p id="splashTagline">Starting your desktop…</p>
+        <div class="splash-loader" aria-hidden="true"><span></span><span></span><span></span></div>
+      </div>
+      <div class="splash-footer">NovaOS 11 Home · Build 26H2.2612</div>
+    </div>
+  </section>
+
+  <!-- ══════════════ LOCK / SIGN IN ══════════════ -->
+  <section id="lockScreen" class="lock-screen hidden" aria-label="Sign in to NovaOS">
+    <div class="lock-wallpaper" id="lockWallpaper"></div>
+    <div class="lock-shade"></div>
+    <div class="lock-top">
+      <div class="lock-clock" id="lockClock">09:41</div>
+      <div class="lock-date" id="lockDate">Saturday, December 26</div>
+    </div>
+    <div class="lock-card">
+      <div class="lock-avatar">AM<span class="presence"></span></div>
+      <h1>Alex Morgan</h1>
+      <p class="lock-sub">NovaOS Account</p>
+      <button class="lock-signin" id="signInBtn" type="button">Sign in <span aria-hidden="true">→</span></button>
+      <p class="lock-hint">Press <kbd>Enter</kbd> to sign in · <span id="lockModeLabel">NovaOS 11 Home</span></p>
+    </div>
+    <div class="lock-bottom">
+      <button class="lock-icon-btn" id="lockRestart" type="button" title="Restart" aria-label="Restart computer"></button>
+      <button class="lock-icon-btn" id="lockPower" type="button" title="Shut down" aria-label="Shut down computer"></button>
+    </div>
+  </section>
+
+  <!-- ══════════════ SHUT DOWN ══════════════ -->
+  <section id="shutdownScreen" class="shutdown-screen hidden" aria-label="Computer shut down">
+    <div class="shutdown-inner">
+      <div class="shutdown-mark">N</div>
+      <h1>It’s now safe to turn off your computer.</h1>
+      <p>NovaOS has shut down all services and saved your session.</p>
+      <button class="btn-primary" id="powerOnBtn" type="button">Power on</button>
+    </div>
+  </section>
+
+  <!-- ══════════════ DESKTOP ══════════════ -->
+  <main id="desktop" class="desktop hidden" aria-label="NovaOS desktop">
+    <div id="wallpaper" class="wallpaper" aria-hidden="true"></div>
+    <div class="desktop-vignette" aria-hidden="true"></div>
+
+    <div id="desktopIcons" class="desktop-icons" aria-label="Desktop icons"></div>
+    <div id="windowsLayer" class="windows-layer"></div>
+
+    <!-- Start menu -->
+    <section id="startMenu" class="start-menu hidden" aria-label="Start menu">
+      <div class="start-search-wrap">
+        <span class="start-search-icon" id="startSearchIcon"></span>
+        <input id="startSearch" type="text" placeholder="Search for apps, files and settings" autocomplete="off" spellcheck="false" aria-label="Search apps">
+      </div>
+      <div class="start-body">
+        <div id="startDefault">
+          <div class="start-section-head"><span>Pinned</span><button class="ghost-btn" id="startAllApps" type="button">All apps <span aria-hidden="true">›</span></button></div>
+          <div class="pinned-grid" id="startPinned"></div>
+          <div class="start-section-head"><span>Recommended</span><button class="ghost-btn" id="startMoreRec" type="button">More <span aria-hidden="true">›</span></button></div>
+          <div class="recommended-grid" id="startRecommended"></div>
+        </div>
+        <div id="startResults" class="start-results hidden"></div>
+      </div>
+      <footer class="start-footer">
+        <button class="start-user" id="startUser" type="button"><span class="mini-avatar">AM</span><span>Alex Morgan</span></button>
+        <button class="start-power" id="startPower" type="button" title="Power options" aria-label="Power options" aria-haspopup="menu"></button>
+        <div class="power-menu hidden" id="powerMenu" role="menu">
+          <button data-power="sleep" role="menuitem" type="button"><span data-glyph="moon"></span>Sleep</button>
+          <button data-power="restart" role="menuitem" type="button"><span data-glyph="reload"></span>Restart</button>
+          <button data-power="shutdown" role="menuitem" type="button"><span data-glyph="power"></span>Shut down</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- Quick settings flyout -->
+    <section id="quickPanel" class="flyout quick-panel hidden" aria-label="Quick settings">
+      <div class="quick-grid">
+        <button class="quick-tile active" data-quick="wifi" type="button"><span class="quick-ic" data-glyph="wifi"></span><span><strong>NovaNet</strong><small>Connected</small></span></button>
+        <button class="quick-tile" data-quick="bluetooth" type="button"><span class="quick-ic" data-glyph="globe"></span><span><strong>Bluetooth</strong><small>Off</small></span></button>
+        <button class="quick-tile" data-quick="airplane" type="button"><span class="quick-ic" data-glyph="arrowUpRight"></span><span><strong>Airplane</strong><small>Off</small></span></button>
+        <button class="quick-tile" data-quick="trackpad" type="button"><span class="quick-ic" data-glyph="trackpad"></span><span><strong>Touchpad</strong><small>Click to enable</small></span></button>
+      </div>
+      <div class="quick-slider-row"><span data-glyph="sun"></span><input type="range" id="brightnessSlider" min="45" max="100" value="100" aria-label="Brightness"><span class="quick-value" id="brightnessValue">100%</span></div>
+      <div class="quick-slider-row"><span data-glyph="volume"></span><input type="range" id="volumeSlider" min="0" max="100" value="68" aria-label="Volume"><span class="quick-value" id="volumeValue">68</span></div>
+      <div class="quick-footer"><span class="quick-battery"><span data-glyph="battery"></span> 87% · 6h 20m left</span><button id="quickSettingsBtn" type="button" title="All settings" aria-label="Open settings" data-glyph-btn="settings"></button></div>
+    </section>
+
+    <!-- Calendar / notification panel -->
+    <section id="calendarPanel" class="flyout calendar-panel hidden" aria-label="Calendar and notifications">
+      <div class="cal-top">
+        <div><div class="cal-time" id="calTime">09:41</div><div class="cal-date" id="calDate">Saturday, December 26</div></div>
+        <span class="cal-bell" id="calBell"></span>
+      </div>
+      <div class="cal-card">
+        <div class="cal-head"><button id="calPrev" type="button" aria-label="Previous month">‹</button><strong id="calMonth">December 2026</strong><button id="calNext" type="button" aria-label="Next month">›</button></div>
+        <div class="cal-week"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+        <div class="cal-days" id="calDays"></div>
+      </div>
+      <div class="notif-head"><strong>Notifications</strong><button class="ghost-btn" id="clearNotifs" type="button">Clear all</button></div>
+      <div class="notif-list" id="notifList"></div>
+    </section>
+
+    <!-- Taskbar -->
+    <nav id="taskbar" class="taskbar" aria-label="Taskbar">
+      <div class="taskbar-center">
+        <button id="startBtn" class="taskbar-btn start-btn" type="button" title="Start" aria-label="Open Start menu"></button>
+        <button id="taskSearchBtn" class="taskbar-btn" type="button" title="Search" aria-label="Search"></button>
+        <span class="taskbar-sep" aria-hidden="true"></span>
+        <div id="taskApps" class="task-apps"></div>
+      </div>
+      <div class="taskbar-right">
+        <button id="trayTrackpad" class="tray-btn" type="button" title="Toggle virtual touchpad (F2)" aria-label="Toggle virtual touchpad"></button>
+        <button id="trayQuick" class="tray-btn tray-cluster" type="button" title="Network, sound, battery" aria-label="Quick settings"></button>
+        <button id="trayClock" class="tray-btn tray-clock" type="button" title="Calendar and notifications" aria-label="Calendar and notifications"><span id="trayTime">09:41</span><span id="trayDate">12/26/2026</span></button>
+        <button id="showDesktopBtn" class="show-desktop" type="button" title="Show desktop" aria-label="Show desktop"></button>
+      </div>
+    </nav>
+
+    <div id="brightnessLayer" class="brightness-layer" aria-hidden="true"></div>
+  </main>
+
+  <!-- ══════════════ GLOBAL OVERLAYS ══════════════ -->
+  <div id="contextMenu" class="context-menu hidden" role="menu"></div>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+  <div id="modalRoot" class="modal-root hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- Virtual touchpad -->
+  <aside id="trackpadPanel" class="trackpad-panel hidden" aria-label="Virtual touchpad">
+    <header class="trackpad-head">
+      <span class="trackpad-title"><span data-glyph="trackpad"></span> Virtual Touchpad</span>
+      <button id="trackpadClose" type="button" title="Exit touchpad mode" aria-label="Exit touchpad mode">×</button>
+    </header>
+    <div id="trackpadSurface" class="trackpad-surface" aria-label="Touchpad surface">
+      <div class="trackpad-grid" aria-hidden="true"></div>
+      <div class="trackpad-tip">Drag to move · Tap to click · Two-finger tap = right click</div>
+    </div>
+    <div class="trackpad-buttons">
+      <button id="trackpadLeft" type="button">Left click</button>
+      <button id="trackpadRight" type="button">Right click</button>
+    </div>
+    <footer class="trackpad-foot"><span id="trackpadStatus">Sensitivity 1.4×</span><kbd>F2</kbd> exit <span class="dot">·</span> or move your mouse</footer>
+  </aside>
+  <div id="virtualCursor" class="virtual-cursor hidden" aria-hidden="true">
+    <svg viewBox="0 0 28 28" width="28" height="28"><path d="M5 3.2l16.2 10.3-7.2 1.4 4 8.5-3.3 1.6-4-8.6-5.7 4.6z" fill="#fff" stroke="#0b1020" stroke-width="1.7" stroke-linejoin="round"/></svg>
+  </div>
+
+  <script src="js/icons.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/trackpad.js"></script>
+  <script src="js/wallpapers.js"></script>
+  <script src="js/apps/files.js"></script>
+  <script src="js/apps/browser.js"></script>
+  <script src="js/apps/games.js"></script>
+  <script src="js/apps/utilities.js"></script>
+  <script src="js/boot.js"></script>
+</body>
+</html>
