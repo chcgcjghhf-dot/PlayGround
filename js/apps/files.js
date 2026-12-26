@@ -57,6 +57,7 @@
             <span class="ex-divider"></span>
             <button class="ex-tool" data-act="rename" type="button"><span data-tool-icon="pencil"></span><span>Rename</span></button>
             <button class="ex-tool" data-act="delete" type="button"><span data-tool-icon="trash"></span><span>Delete</span></button>
+            <button class="ex-tool recycle-only" data-act="restore" type="button"><span data-tool-icon="undo"></span><span>Restore</span></button>
             <button class="ex-tool recycle-only" data-act="empty" type="button"><span data-tool-icon="trash"></span><span>Empty bin</span></button>
             <span class="ex-spacer"></span>
             <button class="ex-tool ex-view-btn" data-act="view" type="button" title="Change view"><span id="exViewIcon"></span><span id="exViewLabel">List</span></button>
@@ -154,6 +155,9 @@
         const delBtn = root.querySelector('[data-act="delete"]');
         delBtn.disabled = !sel;
         delBtn.querySelector('span:last-child').textContent = isRecycle() ? 'Delete forever' : 'Delete';
+        const restoreBtn = root.querySelector('[data-act="restore"]');
+        restoreBtn.disabled = !sel || !isRecycle();
+        restoreBtn.classList.toggle('show-inline', isRecycle());
         root.querySelector('[data-act="empty"]').disabled = !isRecycle() || !state.recycle.length;
         root.querySelector('[data-act="empty"]').classList.toggle('show-inline', isRecycle());
         searchInput.disabled = isRecycle();
@@ -332,6 +336,7 @@
           else if (act === 'new-file') newFile();
           else if (act === 'rename') renameSelected();
           else if (act === 'delete') deleteSelected();
+          else if (act === 'restore') restoreSelected();
           else if (act === 'empty') emptyRecycle();
           else if (act === 'view') {
             st.view = st.view === 'grid' ? 'list' : 'grid';
