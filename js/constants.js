@@ -51,7 +51,7 @@ export const CURATED_LOOKS = [
   { name: 'Mabel', skin: 0, hair: 5, hairStyle: 'bun', top: 2, topStyle: 'jacket', accent: '#b33f33', bottom: 3, shoes: 1, glasses: true },
   { name: 'Gus', skin: 1, hair: 5, hairStyle: 'cap', hat: '#3c5680', top: 0, topStyle: 'jacket', accent: '#8d3227', bottom: 0, shoes: 0, beard: true, hatAccent: '#f3b53f' },
   { name: 'Pip', skin: 2, hair: 1, hairStyle: 'short', top: 2, topStyle: 'tee', accent: '#2b6f8c', bottom: 1, shoes: 2, backpack: '#2b9792' },
-  { name: 'Rosa', skin: 3, hair: 6, hairStyle: 'long', top: 4, topStyle: 'dress', accent: '#f6d18b', bottom: 4, shoes: 1, bag: '#ecb443' },
+  { name: 'Rosa', skin: 3, hair: 6, hairStyle: 'long', top: 4, topStyle: 'dress', accent: '#f6d18b', bottom: 4, shoes: 1, bag: '#ecb443', bareLegs: true },
   { name: 'Theo', skin: 4, hair: 0, hairStyle: 'spiky', top: 7, topStyle: 'hoodie', accent: '#8e3a26', bottom: 0, shoes: 1, headphones: '#2b9792' },
   { name: 'Nana Jo', skin: 5, hair: 5, hairStyle: 'bun', top: 9, topStyle: 'jacket', accent: '#e2d3b6', bottom: 4, shoes: 0, glasses: true, scarf: '#f05b45' },
   { name: 'Dex', skin: 3, hair: 0, hairStyle: 'beanie', hat: '#3d7f5e', top: 5, topStyle: 'jacket', accent: '#f3b53f', bottom: 6, shoes: 0, beard: true },
@@ -68,16 +68,16 @@ export const CURATED_LOOKS = [
 
 export const ROLE_LOOKS = {
   doctor: {
-    name: 'Dr. Wren', role: 'doctor', skin: 1, hair: 5, hairStyle: 'bun', top: 6, topStyle: 'coat', accent: '#2b9792',
+    name: 'Dr. Wren', role: 'doctor', skin: 1, hair: 5, hairStyle: 'bun', top: '#f4f7f0', topStyle: 'coat', accent: '#2b9792',
     bottom: 1, shoes: 1, glasses: true, stethoscope: true, coat: true, badge: true, title: 'DOCTOR',
   },
   paramedicA: {
-    name: 'Remy', role: 'paramedic', skin: 2, hair: 1, hairStyle: 'short', top: '#233b60', topStyle: 'uniform', accent: '#f3c43f',
-    bottom: '#233b60', shoes: 0, cap: '#233b60', hatAccent: '#f05b45', hiVis: true, title: 'PARAMEDIC', kit: true,
+    name: 'Remy', role: 'paramedic', skin: 2, hair: 1, hairStyle: 'short', top: '#2c4c7e', topStyle: 'uniform', accent: '#f3c43f',
+    bottom: '#263f6a', shoes: 0, cap: '#2c4c7e', hatAccent: '#f05b45', hiVis: true, title: 'PARAMEDIC', kit: true,
   },
   paramedicB: {
-    name: 'Nova', role: 'paramedic', skin: 4, hair: 0, hairStyle: 'ponytail', top: '#233b60', topStyle: 'uniform', accent: '#f3c43f',
-    bottom: '#233b60', shoes: 0, cap: '#233b60', hatAccent: '#f05b45', hiVis: true, title: 'PARAMEDIC', kit: true,
+    name: 'Nova', role: 'paramedic', skin: 4, hair: 0, hairStyle: 'ponytail', top: '#2c4c7e', topStyle: 'uniform', accent: '#f3c43f',
+    bottom: '#263f6a', shoes: 0, cap: '#2c4c7e', hatAccent: '#f05b45', hiVis: true, title: 'PARAMEDIC', kit: true,
   },
   delivery: {
     name: 'Dashing Dan', role: 'delivery', skin: 0, hair: 3, hairStyle: 'beanie', hat: '#f3b53f', top: 5, topStyle: 'jacket', accent: '#f3dfb8',
