@@ -117,6 +117,14 @@ export class Sfx {
     this.tone({ freq: 420, to: 880, dur: 0.1, type: 'sine', vol: 0.12 });
   }
 
+  cuff() {
+    // Two quick metallic clicks as the cuffs snap shut.
+    this.noise({ dur: 0.05, vol: 0.16, freq: 3200, q: 2.4, type: 'bandpass' });
+    this.tone({ freq: 1500, to: 1180, dur: 0.07, type: 'triangle', vol: 0.075 });
+    this.noise({ dur: 0.05, vol: 0.14, freq: 2700, q: 2.2, type: 'bandpass', delay: 0.09 });
+    this.tone({ freq: 1240, to: 900, dur: 0.1, type: 'triangle', vol: 0.075, delay: 0.09 });
+  }
+
   heal() {
     this.tone({ freq: 523, to: 523, dur: 0.16, type: 'sine', vol: 0.11 });
     this.tone({ freq: 659, to: 659, dur: 0.16, type: 'sine', vol: 0.1, delay: 0.09 });

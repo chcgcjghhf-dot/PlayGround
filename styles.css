@@ -240,6 +240,8 @@ kbd {
 
 .stat-score { min-width: 74px; }
 .stat-score strong { color: #9b3b1d; }
+.stat-arrests { min-width: 58px; }
+.stat-arrests strong { color: #1f4f8f; }
 .hud.goal-met { background: #f6ffe9; }
 .hud.goal-met .stat-rescues strong { color: #11726d; }
 
@@ -728,8 +730,8 @@ kbd {
 
 .end-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
   margin-top: 16px;
 }
 .end-stat {

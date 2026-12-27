@@ -177,6 +177,20 @@ function drawArm(ctx, p, sh, el, hand, look, isFront, r) {
   limb(ctx, p[sh], p[el], 9.6, sleeve, 3.1);
   limb(ctx, p[el], p[hand], 8.8, sleeve, 3.1);
 
+  // Gold police shoulder patch on the upper sleeve.
+  if (look.role === 'police' && !SIL) {
+    const m = lerpPt(p[sh], p[el], 0.4);
+    const dx = p[el].x - p[sh].x;
+    const dy = p[el].y - p[sh].y;
+    const dl = Math.hypot(dx, dy) || 1;
+    const px = -dy / dl;
+    const py = dx / dl;
+    const ox = m.x + px * 3.1;
+    const oy = m.y + py * 3.1;
+    inkCircle(ctx, ox, oy, 3.5, isFront ? '#f3c43f' : '#c59a2c', INK, 1.6);
+    starShape(ctx, ox, oy, 2.1, 0.95, 5, -Math.PI / 2, '#fff3c9', null);
+  }
+
   // Reflective sleeve band for paramedics
   if (look.hiVis) {
     const bandCol = isFront ? (look.accent || '#f3c43f') : shade(look.accent || '#f3c43f', -0.16);
@@ -198,6 +212,15 @@ function drawArm(ctx, p, sh, el, hand, look, isFront, r) {
   const cuffCol = look.accent || shade(look.top, -0.14);
   const cuffA = lerpPt(p[el], p[hand], 0.84);
   limb(ctx, cuffA, p[hand], 9.0, isFront ? cuffCol : shade(cuffCol, -0.16), null, 0);
+
+  // Steel handcuff band for arrested suspects.
+  if (r.cuffed && !SIL) {
+    const ca = lerpPt(p[el], p[hand], 0.8);
+    const cb = lerpPt(p[el], p[hand], 0.97);
+    limb(ctx, ca, cb, 9.8, '#cfd8e5', INK, 2.4);
+    const cm = lerpPt(ca, cb, 0.5);
+    line(ctx, cm.x - 1.6, cm.y - 1.2, cm.x + 1.2, cm.y + 1.2, 'rgba(255,255,255,.7)', 1.2);
+  }
 
   // Bandaged forearm
   if (r.bandaged && r.bandagePart === 'arm' && isFront) {
@@ -462,21 +485,37 @@ function drawHead(ctx, p, look, r, now, dizzy) {
     ctx.closePath();
     paint(ctx, shade(capColor, -0.24), INK, 2.8);
     inkCircle(ctx, 1.6, -25, 2.3, shade(capColor, -0.12), INK, 2.0);
-    const badgeCol = look.role === 'paramedic' ? '#f05b45' : (look.hatAccent || shade(capColor, 0.3));
+    const badgeCol = look.role === 'paramedic' ? '#f05b45' : look.role === 'police' ? '#f3c43f' : (look.hatAccent || shade(capColor, 0.3));
     inkCircle(ctx, 2.4, -13.8, 4.2, badgeCol, INK, 2.0);
     if (!SIL) {
       if (look.role === 'paramedic') {
         fillRoundRect(ctx, 1.65, -16.2, 1.5, 4.8, 0.5, '#fff8ea');
         fillRoundRect(ctx, 0.45, -15.0, 3.9, 1.5, 0.5, '#fff8ea');
+      } else if (look.role === 'police') {
+        starShape(ctx, 2.4, -13.8, 3.1, 1.4, 5, -Math.PI / 2, '#fff3c9', INK, 1.0);
       } else {
         circle(ctx, 2.4, -13.8, 1.5, 'rgba(255,248,234,.85)');
       }
+      // cap seam
       ctx.beginPath();
       ctx.moveTo(1.4, -24.5);
       ctx.quadraticCurveTo(3.4, -16, 4.2, -9.5);
       ctx.strokeStyle = colorWithAlpha(INK, 0.32);
       ctx.lineWidth = 1.4;
       ctx.stroke();
+      if (look.role === 'police') {
+        // gold cap band
+        ctx.beginPath();
+        ctx.moveTo(-14.4, -8.0);
+        ctx.quadraticCurveTo(0.0, -11.0, 14.8, -8.0);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4.0;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.strokeStyle = '#f3c43f';
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+      }
     }
   } else if (isBeanie) {
     // peek of hair under the cuff
@@ -611,6 +650,28 @@ function drawHead(ctx, p, look, r, now, dizzy) {
     }
   }
 
+  // domino eye mask
+  if (look.mask === 'domino') {
+    const mc = look.maskColor || '#23202c';
+    line(ctx, -2.0, -4.2, -11.6, -1.2, INK, 3.8);
+    line(ctx, -2.0, -4.2, -11.6, -1.2, mc, 1.9);
+    ctx.beginPath();
+    ctx.moveTo(-2.4, -8.4);
+    ctx.quadraticCurveTo(8.2, -11.2, 14.8, -6.2);
+    ctx.quadraticCurveTo(15.8, -2.2, 13.2, 1.6);
+    ctx.quadraticCurveTo(7.4, 3.6, 3.6, 0.2);
+    ctx.quadraticCurveTo(0.6, -1.6, -2.4, -0.8);
+    ctx.closePath();
+    paint(ctx, mc, INK, 2.2);
+    ctx.beginPath();
+    ctx.moveTo(1.2, -7.2);
+    ctx.quadraticCurveTo(7.6, -8.4, 12.4, -5.2);
+    ctx.strokeStyle = 'rgba(255,255,255,.16)';
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+
   // eye shadow
   if (look.eyeShadow) ellipse(ctx, 7.2, -4.6, 4.2, 1.9, 'rgba(120,70,110,.32)');
 
@@ -648,17 +709,33 @@ function drawHead(ctx, p, look, r, now, dizzy) {
     ctx.lineWidth = 2.0;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    if (r.state === 'limp' || r.injured) {
+    if (r.state === 'limp' || r.injured || r.state === 'cuffed') {
       ctx.moveTo(3.6, -8.0);
       ctx.quadraticCurveTo(7.0, -10.2, 11.0, -8.6);
     } else if (r.state === 'run') {
       ctx.moveTo(3.4, -8.8);
       ctx.quadraticCurveTo(7.2, -9.2, 11.2, -7.8);
+    } else if (r.state === 'menace') {
+      ctx.moveTo(3.2, -8.8);
+      ctx.quadraticCurveTo(7.4, -7.0, 11.4, -9.2);
     } else {
       ctx.moveTo(3.8, -8.4);
       ctx.quadraticCurveTo(7.2, -9.8, 11.0, -8.4);
     }
     ctx.stroke();
+  }
+
+  // sunglasses
+  if (look.sunglasses) {
+    ctx.beginPath();
+    ctx.moveTo(2.2, -6.6);
+    ctx.quadraticCurveTo(8.0, -8.8, 13.2, -5.8);
+    ctx.quadraticCurveTo(14.6, -0.6, 11.6, 2.2);
+    ctx.quadraticCurveTo(6.4, 2.8, 3.2, -0.8);
+    ctx.closePath();
+    paint(ctx, '#252331', INK, 2.3);
+    line(ctx, 2.8, -4.4, 12.2, -4.4, 'rgba(255,255,255,.35)', 1.5);
+    line(ctx, 1.8, -4.2, -5.8, -1.6, INK, 2.2);
   }
 
   // glasses
@@ -714,7 +791,7 @@ function drawHead(ctx, p, look, r, now, dizzy) {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.7;
     ctx.stroke();
-  } else if (r.state === 'limp' || r.injured) {
+  } else if (r.state === 'limp' || r.injured || r.state === 'cuffed') {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.9;
     ctx.lineCap = 'round';
@@ -723,7 +800,7 @@ function drawHead(ctx, p, look, r, now, dizzy) {
     ctx.quadraticCurveTo(8.8, 5.8, 10.2, 7.1);
     ctx.quadraticCurveTo(11.4, 8.0, 12.6, 6.5);
     ctx.stroke();
-  } else if (r.state === 'run') {
+  } else if (r.state === 'run' || r.state === 'menace') {
     ctx.beginPath();
     ctx.ellipse(10.0, 7.0, 2.0, 2.4, 0, 0, Math.PI * 2);
     ctx.fillStyle = '#6a2f3d';
@@ -740,6 +817,47 @@ function drawHead(ctx, p, look, r, now, dizzy) {
     ctx.stroke();
     // little smile dimple
     line(ctx, 12.5, 6.0, 13.2, 5.3, colorWithAlpha(INK, 0.55), 1.4);
+  }
+
+  // bandana pulled up over the nose and mouth
+  if (look.mask === 'bandana') {
+    const mc = look.maskColor || '#d94f4f';
+    // knot tails behind the head
+    ctx.beginPath();
+    ctx.moveTo(-9.4, 5.0);
+    ctx.lineTo(-18.8, 3.2);
+    ctx.lineTo(-16.2, 9.6);
+    ctx.lineTo(-9.8, 10.4);
+    ctx.closePath();
+    paint(ctx, shade(mc, -0.14), INK, 2.2);
+    // cloth over lower face
+    ctx.beginPath();
+    ctx.moveTo(-10.6, 2.0);
+    ctx.quadraticCurveTo(-2.0, -4.8, 8.4, -3.4);
+    ctx.quadraticCurveTo(13.2, -2.6, 15.4, 1.4);
+    ctx.quadraticCurveTo(14.8, 10.4, 8.2, 15.2);
+    ctx.quadraticCurveTo(0.2, 18.0, -6.8, 12.6);
+    ctx.quadraticCurveTo(-10.8, 8.8, -10.6, 2.0);
+    ctx.closePath();
+    paint(ctx, mc, INK, 2.5);
+    // folds and little dots
+    ctx.beginPath();
+    ctx.moveTo(-7.2, 3.0);
+    ctx.quadraticCurveTo(2.6, 0.4, 11.4, 2.2);
+    ctx.strokeStyle = colorWithAlpha(INK, 0.28);
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-2.0, 11.6);
+    ctx.quadraticCurveTo(4.4, 9.8, 9.8, 10.4);
+    ctx.stroke();
+    for (const [dx, dy] of [[-3.2, 7.6], [2.2, 4.8], [7.2, 8.2], [11.2, 4.8]]) {
+      ctx.beginPath();
+      ctx.arc(dx, dy, 1.1, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,248,233,.8)';
+      ctx.fill();
+    }
   }
 
   ctx.restore();
@@ -858,7 +976,8 @@ function drawTorso(ctx, p, look, r) {
   const L = fr.L;
   const topColor = look.top;
   const isDoc = look.role === 'doctor' || look.coat;
-  const isMedic = look.role === 'paramedic' || look.hiVis;
+  const isPolice = look.role === 'police';
+  const isMedic = look.role === 'paramedic' || (look.hiVis && !isPolice);
   const style = look.topStyle || 'tee';
   const hem = 12.8, waist = 11.4, sh = 13.6;
 
@@ -950,6 +1069,12 @@ function drawTorso(ctx, p, look, r) {
     ctx.stroke();
 
     if (style === 'tee' || style === 'dress') {
+      // bold horizontal stripes for burglars and striped tees
+      if (look.striped) {
+        const sc = look.striped === true ? '#2b2531' : look.striped;
+        ctx.fillStyle = sc;
+        for (let sy = -10; sy < L + 7; sy += 8.2) ctx.fillRect(-22, sy, 44, 3.6);
+      }
       // scoop neckline
       ctx.beginPath();
       ctx.moveTo(-5.4, -7.5);
@@ -1059,6 +1184,58 @@ function drawTorso(ctx, p, look, r) {
       // hem
       ctx.fillStyle = colorWithAlpha(INK, 0.16);
       ctx.fillRect(-20, L + 0.4, 40, 5);
+    } else if (isPolice) {
+      // crisp white undershirt V and collar
+      ctx.beginPath();
+      ctx.moveTo(-5.6, -7.6);
+      ctx.lineTo(0, 1.4);
+      ctx.lineTo(5.6, -7.6);
+      ctx.closePath();
+      paint(ctx, '#eef3f8', INK, 2.0);
+      ctx.beginPath();
+      ctx.moveTo(-2.8, -7.6);
+      ctx.lineTo(0, -2.4);
+      ctx.lineTo(2.8, -7.6);
+      ctx.closePath();
+      paint(ctx, look.skin, null);
+      // uniform collar flats
+      ctx.beginPath();
+      ctx.moveTo(-5.4, -7.5);
+      ctx.lineTo(-9.0, -2.6);
+      ctx.lineTo(-3.4, 0.2);
+      ctx.closePath();
+      paint(ctx, shade(topColor, 0.13), INK, 1.8);
+      ctx.beginPath();
+      ctx.moveTo(5.4, -7.5);
+      ctx.lineTo(9.0, -2.6);
+      ctx.lineTo(3.4, 0.2);
+      ctx.closePath();
+      paint(ctx, shade(topColor, 0.07), INK, 1.8);
+      // button placket
+      line(ctx, 0.9, -3, 0.9, L + 2.5, colorWithAlpha(INK, 0.36), 1.8);
+      inkCircle(ctx, 1.1, L * 0.34, 1.6, '#f3c43f', INK, 1.1);
+      inkCircle(ctx, 1.1, L * 0.56, 1.6, '#f3c43f', INK, 1.1);
+      // gold star badge
+      starShape(ctx, 7.6, 10.0, 4.9, 2.25, 5, -Math.PI / 2, '#f3c43f', INK, 1.7);
+      circle(ctx, 7.6, 10.0, 1.15, '#fff3c9', INK, 1.0);
+      // shoulder radio with stubby antenna
+      line(ctx, -8.0, 3.0, -8.0, 0.2, INK, 2.8);
+      line(ctx, -8.0, 3.0, -8.0, 0.2, '#c8d0da', 1.3);
+      inkRR(ctx, -10.6, 3.0, 5.2, 7.8, 1.6, '#262c3d', INK, 1.6);
+      circle(ctx, -8.0, 7.4, 1.25, '#e4483b');
+      // duty belt with pouches and buckle
+      ctx.fillStyle = '#1f2433';
+      ctx.fillRect(-22, L - 3.4, 44, 6.6);
+      line(ctx, -22, L - 3.4, 22, L - 3.4, INK, 1.4);
+      line(ctx, -22, L + 3.2, 22, L + 3.2, INK, 1.4);
+      inkRR(ctx, 5.2, L - 4.6, 6.4, 8.2, 1.6, '#30374c', INK, 1.5);
+      inkRR(ctx, -12.6, L - 4.2, 5.4, 7.2, 1.6, '#30374c', INK, 1.5);
+      inkRR(ctx, -2.6, L - 3.8, 5.2, 7.0, 1.4, '#f3c43f', INK, 1.5);
+      ctx.fillStyle = '#262c3d';
+      ctx.fillRect(-0.8, L - 1.8, 1.6, 3.0);
+      // hem shadow
+      ctx.fillStyle = colorWithAlpha(INK, 0.1);
+      ctx.fillRect(-20, L + 2.0, 40, 4);
     } else if (isDoc) {
       // inner top (teal)
       ctx.fillStyle = look.accent || '#2b9792';
@@ -1230,6 +1407,26 @@ function drawStatus(ctx, r, now) {
     circle(ctx, px, py + 4.4, 1.8, INK);
   }
 
+  // Tiny handcuff badge over cuffed suspects.
+  if (r.cuffed && r.state !== 'ragdoll' && r.state !== 'down' && r.state !== 'gettingUp') {
+    const bob = Math.sin(now * 4 + r.id) * 1.4;
+    const px = head.x;
+    const py = topY - 24 + bob;
+    circle(ctx, px, py, 12.2, HALO);
+    circle(ctx, px, py, 9.2, '#e5ecf4', INK, 2.3);
+    ctx.save();
+    ctx.strokeStyle = '#56647e';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(px - 3.2, py, 2.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(px + 3.2, py, 2.5, 0, Math.PI * 2);
+    ctx.stroke();
+    line(ctx, px - 0.8, py, px + 0.8, py, '#56647e', 2.0);
+    ctx.restore();
+  }
+
   // Healer progress bar
   const healer = r.beingTreatedBy;
   if (healer && healer.state === 'treat' && healer.treating === r) {
@@ -1254,7 +1451,9 @@ function drawStatus(ctx, r, now) {
     const by = topY - 36;
     fillRoundRect(ctx, bx + 2, by + 3, tw, 21, 7, colorWithAlpha(INK, 0.28));
     fillRoundRect(ctx, bx, by, tw, 21, 7, PAPER, INK, 2.2);
-    ctx.fillStyle = r.look.title === 'DOCTOR' ? '#167a76' : r.look.title === 'PARAMEDIC' ? '#315f92' : INK;
+    ctx.fillStyle = r.look.title === 'DOCTOR' || r.look.title === 'PARAMEDIC' || r.look.title === 'POLICE' || r.look.title === 'SUSPECT'
+      ? headerColor(r)
+      : INK;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, bx + tw / 2, by + 11.5);
@@ -1262,13 +1461,61 @@ function drawStatus(ctx, r, now) {
   }
 }
 
+function drawLootBag(ctx, p, r) {
+  const fr = torsoFrame(p[2], p[3], r.dir);
+  ctx.save();
+  ctx.translate(p[2].x, p[2].y);
+  ctx.rotate(fr.ang);
+  ctx.scale(fr.dirSign, 1);
+  const bx = -28.5, by = 2.0, bw = 20.0, bh = 22.5;
+  // bulging burlap sack
+  ctx.beginPath();
+  ctx.moveTo(bx + 5.2, by + 5.4);
+  ctx.quadraticCurveTo(bx - 1.2, by + 9.6, bx + 1.0, by + 17.6);
+  ctx.quadraticCurveTo(bx + 2.4, by + bh + 1.8, bx + bw * 0.55, by + bh + 1.8);
+  ctx.quadraticCurveTo(bx + bw - 0.8, by + bh + 1.8, bx + bw + 0.2, by + 16.4);
+  ctx.quadraticCurveTo(bx + bw + 1.6, by + 8.8, bx + bw - 4.2, by + 5.4);
+  ctx.closePath();
+  paint(ctx, '#d9ae67', INK, 2.9);
+  // tied neck
+  inkRR(ctx, bx + 4.2, by + 0.4, bw - 8.4, 5.4, 2.3, '#c4934c', INK, 2.2);
+  if (!SIL) {
+    line(ctx, bx + 6.0, by + 3.0, bx + bw - 6.2, by + 3.0, colorWithAlpha(INK, 0.4), 1.4);
+    // stitched patch
+    inkRR(ctx, bx + 2.6, by + 15.4, 6.2, 5.2, 1.4, '#c79a55', INK, 1.4);
+    line(ctx, bx + 3.4, by + 17.6, bx + 8.0, by + 17.6, colorWithAlpha(INK, 0.35), 1.1);
+    // gold coin emblem
+    const cxp = bx + bw * 0.58, cyp = by + 12.4;
+    inkCircle(ctx, cxp, cyp, 4.5, '#f3c43f', INK, 1.8);
+    line(ctx, cxp, cyp - 2.4, cxp, cyp + 2.4, INK, 1.2);
+    ctx.beginPath();
+    ctx.moveTo(cxp - 1.8, cyp - 1.2);
+    ctx.quadraticCurveTo(cxp + 1.8, cyp - 2.4, cxp + 1.4, cyp - 0.2);
+    ctx.quadraticCurveTo(cxp - 1.6, cyp + 0.4, cxp - 1.2, cyp + 2.2);
+    ctx.quadraticCurveTo(cxp + 1.4, cyp + 2.6, cxp + 2.0, cyp + 1.0);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.25;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawBody(ctx, r, p, now) {
   const look = r.look;
-  // backpack sits behind everything
+  const cuffed = !!r.cuffed;
+  // backpack / loot sack sits behind everything
   if (look.backpack) drawBackpack(ctx, p, look, r);
-  // back limbs
-  drawArm(ctx, p, 4, 5, 6, look, false, r);
-  drawLeg(ctx, p, 10, 11, 12, look, false, r);
+  if (r.loot && (look.role === 'criminal' || look.role === 'police')) drawLootBag(ctx, p, r);
+  // back limbs (cuffed suspects keep both hands behind their back)
+  if (cuffed) {
+    drawLeg(ctx, p, 10, 11, 12, look, false, r);
+    drawArm(ctx, p, 4, 5, 6, look, false, r);
+    drawArm(ctx, p, 7, 8, 9, look, false, r);
+  } else {
+    drawArm(ctx, p, 4, 5, 6, look, false, r);
+    drawLeg(ctx, p, 10, 11, 12, look, false, r);
+  }
   // torso + coat / skirt / bag
   drawTorso(ctx, p, look, r);
   // scarf
@@ -1278,8 +1525,8 @@ function drawBody(ctx, r, p, now) {
   // head
   const dizzy = r.state === 'ragdoll' || r.state === 'down' || r.state === 'gettingUp';
   drawHead(ctx, p, look, r, now, dizzy);
-  // front arm
-  drawArm(ctx, p, 7, 8, 9, look, true, r);
+  // front arm (hidden behind the back when cuffed)
+  if (!cuffed) drawArm(ctx, p, 7, 8, 9, look, true, r);
 }
 
 export function drawRagdoll(ctx, r, now) {
@@ -1325,6 +1572,8 @@ export function drawRagdoll(ctx, r, now) {
 function headerColor(r) {
   if (r.role === 'doctor') return '#157a76';
   if (r.role === 'paramedic') return '#2e5f93';
+  if (r.role === 'police') return '#1f4f8f';
+  if (r.role === 'criminal') return '#8a2f62';
   if (r.role === 'driver' || r.role === 'delivery') return '#8b5a1c';
   return '#b04434';
 }

@@ -1,6 +1,6 @@
 # Ragdoll City — Maple Street Mayhem
 
-A self-contained, procedurally illustrated browser game: a lively city street where ragdolls chat, stroll, cross the road and get into car crashes, drive-bys and hit-and-runs. Patch casualties up before the 100-second shift ends.
+A self-contained, procedurally illustrated browser game: a lively city street where ragdolls chat, stroll, cross the road and get into car crashes, drive-bys and hit-and-runs. Crooks prowl the sidewalks, snatch bags, shake down neighbours and spook the public while Maple Street PD pursues, handcuffs and escorts suspects to the station. Patch casualties up before the 100-second shift ends.
 
 ## Play
 
@@ -13,7 +13,7 @@ Serve the folder with any static web server (for example `python3 -m http.server
 - **P / Esc** pauses, **M** mutes.
 - Rescue 6 critical ragdolls to complete the shift; keep going for a higher score and rating before time runs out.
 
-Ragdolls react to crashes, get knocked into ragdoll physics, pick themselves up, limp while injured, recover over time, call for help, and celebrate after treatment.
+Ragdolls react to crashes, get knocked into ragdoll physics, pick themselves up, limp while injured, recover over time, call for help, and celebrate after treatment. Suspects can be grabbed, flung or knocked over mid-caper; police in blue caps (with gold badges and duty belts) give chase and slap on the cuffs, while arrested suspects are marched off in cuffs and the loot is recovered. Watch the ARRESTS counter and minimap (blue = police, magenta = suspects) to follow the action.
 
 ---
 
