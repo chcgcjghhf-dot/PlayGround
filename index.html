@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#211d2e">
+  <title>Ragdoll City — Maple Street Mayhem</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23fff3df'/%3E%3Ccircle cx='16' cy='11' r='6' fill='%23f6cfad' stroke='%23211d2e' stroke-width='2.5'/%3E%3Cpath d='M6 29c2-7 6-10 10-10s8 3 10 10' fill='none' stroke='%23211d2e' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M13 10l6 4M19 10l-6 4' stroke='%23211d2e' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/caveat-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="Ragdoll City street scene"></canvas>
+
+    <div id="ui">
+      <header class="topbar">
+        <div class="brand card">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 44 44" width="38" height="38">
+              <circle cx="22" cy="22" r="20" fill="#fff3df" stroke="#211d2e" stroke-width="3"/>
+              <path d="M11 31c4-6 8-8 15-7 4 .6 6 2 8 5" fill="none" stroke="#211d2e" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="17" cy="16" r="5" fill="#f6cfad" stroke="#211d2e" stroke-width="2.4"/>
+              <path d="M14.5 14.5l5 4M19.5 14.5l-5 4" stroke="#211d2e" stroke-width="2" stroke-linecap="round"/>
+              <path d="M24 21l8-5 4 2M25 28l7 5M12 24l-2 6" stroke="#211d2e" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M27 12l2 4M33 9l-1 4M36 15l-4 1" stroke="#f05b45" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>RAGDOLL CITY</strong>
+            <small>MAPLE STREET MAYHEM</small>
+          </span>
+        </div>
+
+        <div class="hud card" aria-label="Shift status">
+          <div class="hud-stat stat-timer">
+            <span class="hud-label">SHIFT</span>
+            <strong id="timer">1:40</strong>
+            <span class="timer-track"><i id="timerFill"></i></span>
+          </div>
+          <span class="hud-divider" aria-hidden="true"></span>
+          <div class="hud-stat stat-rescues">
+            <span class="hud-label">RESCUES</span>
+            <span class="pips" id="rescuePips" aria-hidden="true"></span>
+            <strong id="rescueCount">0/6</strong>
+          </div>
+          <span class="hud-divider" aria-hidden="true"></span>
+          <div class="hud-stat stat-score">
+            <span class="hud-label">SCORE</span>
+            <strong id="score">0</strong>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button id="muteBtn" class="icon-btn" type="button" aria-label="Toggle sound" title="Mute / unmute (M)">
+            <svg class="ico-sound-on" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M4 9h4l5-4v14l-5-4H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M16 8.5c1.4 1 2.2 2.2 2.2 3.5s-.8 2.5-2.2 3.5M18.8 5.6c2.2 1.5 3.4 3.7 3.4 6.4s-1.2 4.9-3.4 6.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <svg class="ico-sound-off" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M4 9h4l5-4v14l-5-4H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M16.5 9l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause game" title="Pause (P)">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/>
+              <rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="ticker" class="ticker" aria-live="polite"></div>
+
+      <div class="cam-controls" aria-label="Pan camera">
+        <button id="camLeft" class="cam-btn" type="button" aria-label="Pan left" title="Pan left (←)">&#8249;</button>
+        <button id="camRight" class="cam-btn" type="button" aria-label="Pan right" title="Pan right (→)">&#8250;</button>
+      </div>
+
+      <div class="bottom-bar">
+        <div class="hint card" id="hint">
+          <span class="hint-row"><i class="dot grab"></i>Drag a ragdoll to move or fling them</span>
+          <span class="hint-row"><i class="dot pan"></i>Drag the street or use <kbd>←</kbd><kbd>→</kbd> to pan</span>
+        </div>
+
+        <div class="actions">
+          <button id="doctorBtn" class="action-btn doctor" type="button" title="Send Dr. Wren to the nearest casualty (Q)">
+            <span class="action-icon" aria-hidden="true">
+              <svg viewBox="0 0 32 32" width="28" height="28">
+                <rect x="9" y="4" width="14" height="11" rx="3" fill="#fff7e7" stroke="#211d2e" stroke-width="2.4"/>
+                <path d="M16 6.5v6M13 9.5h6" stroke="#e4483b" stroke-width="2.8" stroke-linecap="round"/>
+                <path d="M10 18c0 6 12 6 12 0v-3M16 18v7a3 3 0 01-3 3" fill="none" stroke="#211d2e" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="13" cy="28" r="2" fill="#211d2e"/>
+              </svg>
+            </span>
+            <span class="action-copy">
+              <span class="action-top"><kbd>Q</kbd><strong>Send Doctor</strong></span>
+              <em id="doctorSub">Dr. Wren · ready</em>
+            </span>
+            <i class="cooldown" id="doctorCd"></i>
+          </button>
+
+          <button id="ambulanceBtn" class="action-btn ambulance" type="button" title="Dispatch the ambulance (Space)">
+            <span class="action-icon" aria-hidden="true">
+              <svg viewBox="0 0 40 32" width="36" height="28">
+                <rect x="3" y="10" width="22" height="14" rx="3" fill="#fff7e7" stroke="#211d2e" stroke-width="2.4"/>
+                <path d="M25 13h6l5 5v6h-11z" fill="#fff7e7" stroke="#211d2e" stroke-width="2.4" stroke-linejoin="round"/>
+                <path d="M4 20h32" stroke="#e4483b" stroke-width="3"/>
+                <path d="M12 14v6M9 17h6" stroke="#e4483b" stroke-width="2.6" stroke-linecap="round"/>
+                <circle cx="11" cy="25" r="3.4" fill="#263248" stroke="#211d2e" stroke-width="2"/>
+                <circle cx="29" cy="25" r="3.4" fill="#263248" stroke="#211d2e" stroke-width="2"/>
+                <path d="M14 7h5M22 7h5" stroke="#f05b45" stroke-width="3" stroke-linecap="round"/>
+                <path d="M27 7h4" stroke="#3f8fe0" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span class="action-copy">
+              <span class="action-top"><kbd>SPACE</kbd><strong>Call Ambulance</strong></span>
+              <em id="ambulanceSub">Ready to roll</em>
+            </span>
+            <i class="cooldown" id="ambulanceCd"></i>
+          </button>
+        </div>
+
+        <div class="minimap card" id="minimap" title="Click the map to jump there">
+          <canvas id="minimapCanvas" width="440" height="100"></canvas>
+          <span class="mini-label">MAPLE ST.</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="startOverlay" class="overlay">
+      <div class="hero-card">
+        <span class="tape tape-l" aria-hidden="true"></span>
+        <span class="tape tape-r" aria-hidden="true"></span>
+        <div class="hero-kicker">A MAPLE STREET EMERGENCY</div>
+        <h1 class="hero-title">RAGDOLL<span>CITY</span></h1>
+        <div class="hero-script">Maple Street Mayhem</div>
+        <p class="hero-lede">Cars are reckless, paintballs are flying, and the good people of Maple Street are <em>very</em> wobbly. Keep them on their feet for one glorious shift.</p>
+
+        <div class="how-grid">
+          <div class="how-card">
+            <span class="how-num">1</span>
+            <strong>Grab &amp; fling</strong>
+            <p>Drag any ragdoll to help them up, carry them to safety, or give them a gentle toss.</p>
+          </div>
+          <div class="how-card">
+            <span class="how-num">2</span>
+            <strong>Send Dr. Wren</strong>
+            <p>Tap <kbd>Q</kbd> and the clinic doctor sprints to patch up the nearest serious casualty.</p>
+          </div>
+          <div class="how-card">
+            <span class="how-num">3</span>
+            <strong>Call the ambulance</strong>
+            <p>Hit <kbd>SPACE</kbd>. Two paramedics jump out, treat patients on scene, then roll out.</p>
+          </div>
+        </div>
+
+        <div class="hero-goal">
+          <span class="goal-pill">GOAL</span>
+          <span>Rescue <strong>6 critical ragdolls</strong> in <strong>100 seconds</strong>.</span>
+        </div>
+
+        <button id="startBtn" class="big-btn start-btn" type="button">Start</button>
+        <div class="hero-foot">Best shift: <strong id="bestStart">—</strong></div>
+      </div>
+    </div>
+
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="modal-card">
+        <div class="modal-kicker">TAKE FIVE</div>
+        <h2>Shift Paused</h2>
+        <p>Maple Street will wait. Mostly.</p>
+        <div class="modal-actions">
+          <button id="resumeBtn" class="big-btn" type="button">Resume</button>
+          <button id="restartBtn" class="ghost-btn" type="button">Restart Shift</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="endOverlay" class="overlay hidden">
+      <div class="modal-card end-card">
+        <div class="modal-kicker" id="endKicker">SHIFT COMPLETE</div>
+        <h2 id="endTitle">Maple Street Hero!</h2>
+        <p id="endMsg">The neighborhood is still standing. Mostly.</p>
+        <div class="end-stats">
+          <div class="end-stat"><span>RESCUES</span><strong id="endRescues">0/6</strong></div>
+          <div class="end-stat"><span>SCORE</span><strong id="endScore">0</strong></div>
+          <div class="end-stat"><span>BEST SHIFT</span><strong id="endBest">0</strong></div>
+        </div>
+        <div class="rating" id="endRating">NEIGHBORHOOD HELPER</div>
+        <div class="modal-actions">
+          <button id="playAgainBtn" class="big-btn" type="button">Play Again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
