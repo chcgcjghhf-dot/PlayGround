@@ -18,16 +18,16 @@ export const P = {
 };
 
 const CONSTRAINTS = [
-  [0, 1, 13, 1], [1, 2, 10, 1], [2, 3, 28, 1],
+  [0, 1, 13, 1], [1, 2, 9, 1], [2, 3, 31, 1],
   [2, 4, 9.5, 0.95], [4, 5, 20, 1], [5, 6, 19, 1],
   [2, 7, 9.5, 0.95], [7, 8, 20, 1], [8, 9, 19, 1],
   [3, 10, 5, 1], [10, 11, 23.5, 1], [11, 12, 24, 1],
   [3, 13, 5, 1], [13, 14, 23.5, 1], [14, 15, 24, 1],
   // soft braces keep the body from folding into a pretzel
-  [3, 4, 30, 0.3], [3, 7, 30, 0.3], [2, 10, 31, 0.28], [2, 13, 31, 0.28],
-  [1, 3, 38, 0.22], [0, 2, 24, 0.35], [10, 13, 8, 0.7], [4, 7, 8, 0.55],
-  [6, 2, 40, 0.06], [9, 2, 40, 0.06], [4, 11, 35, 0.06], [7, 14, 35, 0.06],
-  [0, 3, 52, 0.08],
+  [3, 4, 32, 0.3], [3, 7, 32, 0.3], [2, 10, 33, 0.28], [2, 13, 33, 0.28],
+  [1, 3, 40, 0.22], [0, 2, 22, 0.35], [10, 13, 8, 0.7], [4, 7, 8, 0.55],
+  [6, 2, 42, 0.06], [9, 2, 42, 0.06], [4, 11, 38, 0.06], [7, 14, 38, 0.06],
+  [0, 3, 53, 0.08],
 ];
 
 function resolveLook(role, override, variant) {
@@ -167,41 +167,40 @@ export class Ragdoll {
     const x = this.x;
 
     if (mode === 'treat') {
-      const set = (i, px, py) => { pts[i] = { x, y: fy + py }; };
       pts[3] = { x: x, y: fy - 33 };
-      pts[13] = { x: x + dir * 2, y: fy - 31 };
-      pts[10] = { x: x - dir * 2, y: fy - 31 };
-      pts[14] = { x: x + dir * 16, y: fy - 27 };
-      pts[15] = { x: x + dir * 15, y: fy - 3 };
-      pts[11] = { x: x - dir * 9, y: fy - 8 };
-      pts[12] = { x: x - dir * 21, y: fy - 3 };
-      pts[2] = { x: x + dir * 8, y: fy - 56 };
-      pts[1] = { x: x + dir * 11, y: fy - 63 };
-      pts[0] = { x: x + dir * 13, y: fy - 75 };
-      pts[4] = { x: x + dir * 4, y: fy - 52 };
-      pts[5] = { x: x + dir * 14, y: fy - 43 };
-      pts[6] = { x: x + dir * 27, y: fy - 37 };
-      pts[7] = { x: x + dir * 13, y: fy - 51 };
-      pts[8] = { x: x + dir * 25, y: fy - 46 };
-      pts[9] = { x: x + dir * 41, y: fy - 42 + Math.sin(this.game.time * 9 + this.id) * 1.6 };
+      pts[13] = { x: x + dir * 2, y: fy - 31.5 };
+      pts[10] = { x: x - dir * 2, y: fy - 31.5 };
+      pts[14] = { x: x + dir * 17, y: fy - 26 };
+      pts[15] = { x: x + dir * 16, y: fy - 3.5 };
+      pts[11] = { x: x - dir * 7, y: fy - 8.5 };
+      pts[12] = { x: x - dir * 30, y: fy - 3.5 };
+      pts[2] = { x: x + dir * 9, y: fy - 62.5 };
+      pts[1] = { x: x + dir * 12, y: fy - 71 };
+      pts[0] = { x: x + dir * 15, y: fy - 83.5 };
+      pts[4] = { x: x + dir * 6, y: fy - 61 };
+      pts[5] = { x: x + dir * 15, y: fy - 51 };
+      pts[6] = { x: x + dir * 27, y: fy - 40 };
+      pts[7] = { x: x + dir * 12, y: fy - 60 };
+      pts[8] = { x: x + dir * 23, y: fy - 51 };
+      pts[9] = { x: x + dir * 37, y: fy - 42 + Math.sin(this.game.time * 9 + this.id) * 1.6 };
       return pts;
     }
 
     const moving = mode === 'walk' || mode === 'run' || mode === 'limp';
     const running = mode === 'run';
     const limping = mode === 'limp';
-    const amp = running ? 22 : limping ? 10 : 17;
+    const amp = running ? 21.5 : limping ? 14 : 15.5;
     const bob = moving
-      ? Math.abs(Math.sin(t)) * (limping ? 4.2 : running ? 3 : 2.1)
-      : Math.sin(this.game.time * 1.7 + this.id * 1.3) * 1.0;
+      ? Math.abs(Math.sin(t)) * (limping ? 2.6 : running ? 3 : 2.2)
+      : Math.sin(this.game.time * 1.7 + this.id * 1.3) * 0.9;
     const pelvisX = x;
-    const pelvisY = fy - (limping ? 45 : 48) - bob + (limping ? 1.5 : 0);
-    let lean = dir * (running ? 7 : limping ? 5.5 : moving ? 2.2 : 1.2);
+    const pelvisY = fy - (limping ? 46.2 : 47) - bob;
+    let lean = dir * (running ? 8 : limping ? 5.5 : moving ? 2.4 : 1.0);
     if (limping) lean += Math.sin(t) * 2.3;
-    const chest = { x: pelvisX + lean, y: pelvisY - 28 };
-    const neck = { x: chest.x + dir * 1.5, y: chest.y - 7 };
+    const chest = { x: pelvisX + lean, y: pelvisY - 31 };
+    const neck = { x: chest.x + dir * 1.2, y: chest.y - 9 };
     const head = {
-      x: neck.x + dir * 2 + (limping ? dir * 1.6 : 0) + (mode === 'walk' && this.special ? 0 : 0),
+      x: neck.x + dir * 1.8 + (limping ? dir * 1.2 : 0),
       y: neck.y - 13 + (limping ? 1.4 : 0),
     };
     pts[3] = { x: pelvisX, y: pelvisY };
@@ -211,7 +210,7 @@ export class Ragdoll {
 
     // legs
     const legFor = (isFront) => {
-      const hip = { x: pelvisX + dir * (isFront ? 1.5 : -2), y: pelvisY + 2 };
+      const hip = { x: pelvisX + dir * (isFront ? 1.7 : -1.7), y: pelvisY + 1.5 };
       const ph = isFront ? t : t + Math.PI;
       const injured = limping && (this.injuredSide === 'F') === isFront;
       let stride = 0;
@@ -221,14 +220,14 @@ export class Ragdoll {
           stride = Math.sin(ph) * amp;
           lift = Math.max(0, Math.cos(ph)) * 11;
         } else if (limping) {
-          stride = Math.sin(ph) * amp * (injured ? 0.32 : 1.0);
-          lift = Math.max(0, Math.cos(ph)) * (injured ? 0.6 : 6.5);
+          stride = Math.sin(ph) * amp * (injured ? 0.22 : 1.0);
+          lift = Math.max(0, Math.cos(ph)) * (injured ? 0.5 : 6.0);
         } else {
           stride = Math.sin(ph) * amp;
           lift = Math.max(0, Math.cos(ph)) * 7;
         }
       }
-      const fx = x + dir * ((isFront ? 4 : -3) + stride);
+      const fx = x + dir * ((isFront ? 4.5 : -3.5) + stride);
       const footY = fy - 3.5 - lift;
       const knee = ik2(hip, { x: fx, y: footY }, 23.2, 24, dir);
       return { hip, knee, foot: { x: fx, y: footY } };
@@ -244,18 +243,24 @@ export class Ragdoll {
       let a1;
       let bend;
       if (running) {
-        a1 = 0.08 + Math.sin(t + (isFront ? Math.PI : 0)) * 0.95;
-        bend = 1.05;
+        a1 = -0.08 + Math.sin(t + (isFront ? Math.PI : 0)) * 0.95;
+        bend = 1.1;
       } else if (limping) {
-        a1 = (isFront ? 0.36 : -0.14) + Math.sin(t + (isFront ? Math.PI : 0)) * 0.18;
-        bend = 0.74;
+        // The arm on the injured side clutches the sore ribs while the other swings.
+        if ((this.injuredSide === 'F') === isFront) {
+          a1 = 0.34 + Math.sin(t) * 0.05;
+          bend = 1.08;
+        } else {
+          a1 = -0.08 + Math.sin(t + Math.PI) * 0.22;
+          bend = 0.28;
+        }
       } else if (moving) {
         const sw = Math.sin(t + (isFront ? Math.PI : 0));
-        a1 = 0.12 + sw * 0.58;
-        bend = 0.42 + Math.max(0, sw) * 0.2;
+        a1 = 0.02 + sw * 0.5;
+        bend = 0.24 + Math.max(0, sw) * 0.22 + Math.max(0, -sw) * 0.06;
       } else {
-        a1 = (isFront ? 0.16 : 0.02) + Math.sin(this.game.time * 1.5 + this.id + (isFront ? 1 : 0)) * 0.05;
-        bend = 0.32;
+        a1 = (isFront ? 0.1 : -0.04) + Math.sin(this.game.time * 1.5 + this.id + (isFront ? 1 : 0)) * 0.05;
+        bend = 0.15 + Math.sin(this.game.time * 1.2 + this.id * 2) * 0.03;
       }
       const el = { x: sh.x + dir * Math.sin(a1) * 20, y: sh.y + Math.cos(a1) * 20 };
       const a2 = a1 + bend;
