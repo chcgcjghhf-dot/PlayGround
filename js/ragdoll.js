@@ -108,6 +108,11 @@ export class Ragdoll {
     this.injury = 0;
     this.critical = false;
     this.needsHelp = false;
+    this.dead = false;
+    this.deathCause = null;
+    this.deadTimer = 0;
+    this.bleedTimer = 0;
+    this.bleedDur = 0;
     this.bandaged = false;
     this.bandagePart = null;
     this.bandageTimer = 0;
@@ -321,6 +326,70 @@ export class Ragdoll {
 
   isDynamic() {
     return this.state === 'ragdoll' || this.state === 'down' || this.state === 'gettingUp';
+  }
+
+  // Cuffed suspects and ordinary responders shake off serious trauma, but
+  // Dr. Wren is just as accident-prone as the neighbours she patches up.
+  canBeCritical() {
+    return (!this.isResponder || this.role === 'doctor') && !this.cuffed && !this.arrested;
+  }
+
+  isCriticalDown() {
+    return !this.dead && this.critical && this.canBeCritical();
+  }
+
+  startBleedout(rehit = false) {
+    if (this.dead || !this.critical) return;
+    const severity = clamp(this.injury || 0.4, 0.25, 1);
+    const dur = clamp(36 - severity * 14, 22, 36);
+    if (rehit && this.bleedDur > 0) {
+      this.bleedTimer = Math.max(4, Math.min(this.bleedTimer - 5, dur));
+      this.bleedDur = Math.max(this.bleedDur, this.bleedTimer);
+    } else if (this.bleedDur <= 0) {
+      this.bleedDur = dur;
+      this.bleedTimer = dur;
+    } else {
+      this.bleedTimer = Math.min(this.bleedTimer, dur);
+      this.bleedDur = Math.max(this.bleedDur, this.bleedTimer);
+    }
+  }
+
+  die(cause = 'injuries') {
+    if (this.dead || this.removed) return false;
+    this.dead = true;
+    this.deathCause = cause;
+    this.deadTimer = 0;
+    this.critical = false;
+    this.needsHelp = false;
+    this.holdStill = false;
+    this.bleedTimer = 0;
+    this.bleedDur = 0;
+    this.panicked = false;
+    this.panicTimer = 0;
+    this.getupDelay = 999;
+    this.downTimer = 0;
+    this.bubble = null;
+    if (this.beingRobbedBy) {
+      if (this.beingRobbedBy.victim === this) this.beingRobbedBy.victim = null;
+      this.beingRobbedBy = null;
+    }
+    if (this.victim) {
+      if (this.victim.beingRobbedBy === this) this.victim.beingRobbedBy = null;
+      this.victim = null;
+    }
+    if (this.treating || this.claimedTarget) this.game.cancelHealerAction(this);
+    if (this.claimedBy || this.beingTreatedBy) this.game.cancelClaimFor(this);
+    if (this.grabbed) this.releaseDrag(0, 0);
+    if (this.game.drag && this.game.drag.r === this) this.game.endDrag(false);
+    if (this.state === 'gettingUp') {
+      this.getupFrom = null;
+      this.state = 'ragdoll';
+    } else if (!this.isDynamic()) {
+      this.activateRagdoll(rand(-30, 30), -80, { spin: rand(2, -2), depthY: this.depthY });
+    }
+    this.getupDelay = 999;
+    this.game.onRagdollDied(this, cause);
+    return true;
   }
 
   bodyCenter() {
@@ -562,19 +631,22 @@ export class Ragdoll {
     this.state = 'down';
     this.downTimer = 0;
     this.ragdollTimer = 0;
-    if (this.critical && !this.isResponder) {
+    if (this.dead) {
+      this.needsHelp = false;
+      this.getupDelay = 999;
+    } else if (this.isCriticalDown()) {
       this.needsHelp = true;
       this.getupDelay = 999;
     } else {
       this.getupDelay = this.isResponder ? rand(1.25, 0.85) : rand(2.5, 1.45);
     }
-    if (!this.bubble && !this.isResponder && chance(0.6)) {
+    if (!this.bubble && !this.dead && !this.isResponder && chance(0.6)) {
       this.say(pick(DOWN_LINES), { priority: 1, ttl: 2.3 });
     }
   }
 
   startGetUp() {
-    if (this.critical && !this.isResponder) return;
+    if (this.dead || this.isCriticalDown()) return;
     // Stand up where most of the body came to rest.
     let cx = 0;
     for (const p of this.pts) cx += p.x;
@@ -613,9 +685,10 @@ export class Ragdoll {
   // INJURIES & TREATMENT
   // -------------------------------------------------------------------------
   hitByCar(car, opts = {}) {
-    if (this.removed || this.hitCooldown > 0) return false;
+    if (this.removed || this.dead || this.hitCooldown > 0) return false;
     const power = Math.abs(opts.power ?? car?.speed ?? 220);
     const dir = opts.dir ?? car?.dir ?? 1;
+    const wasCritical = this.critical;
     this.hitCooldown = 1.0;
     this.eventWalker = false;
     this.bandaged = false;
@@ -626,11 +699,15 @@ export class Ragdoll {
     this.bubble = null;
     this.panicked = false;
     this.panicTimer = 0;
-    const critical = (this.isResponder || this.cuffed || this.arrested) ? false : !!(opts.critical ?? (power > 235 || this.critical || chance(0.32)));
+    const critical = this.canBeCritical()
+      ? !!(opts.critical ?? (power > 235 || wasCritical || chance(0.32)))
+      : false;
     this.critical = critical;
     this.needsHelp = critical;
     this.injury = clamp(this.injury + power / 430 + 0.18, 0.25, 1);
-    if (this.isResponder) this.injury = Math.min(this.injury, 0.48);
+    if (this.isResponder && this.role !== 'doctor') this.injury = Math.min(this.injury, 0.48);
+    if (critical) this.startBleedout(wasCritical);
+    else { this.bleedTimer = 0; this.bleedDur = 0; }
 
     const jx = dir * (85 + power * 0.76) + rand(70, -55);
     const jy = -(opts.jump ?? clamp(150 + power * 0.62, 190, 480));
@@ -644,7 +721,8 @@ export class Ragdoll {
   }
 
   paintHit(color, dir = 1, opts = {}) {
-    if (this.removed || this.hitCooldown > 0) return false;
+    if (this.removed || this.dead || this.hitCooldown > 0) return false;
+    const wasCritical = this.critical;
     this.hitCooldown = 0.85;
     this.eventWalker = false;
     this.bandaged = false;
@@ -655,11 +733,15 @@ export class Ragdoll {
     this.bubble = null;
     this.panicked = false;
     this.panicTimer = 0;
-    const critical = (this.isResponder || this.cuffed || this.arrested) ? false : !!(opts.critical ?? (chance(0.24) || this.critical));
+    const critical = this.canBeCritical()
+      ? !!(opts.critical ?? (chance(0.24) || wasCritical))
+      : false;
     this.critical = critical;
     this.needsHelp = critical;
     this.injury = clamp(this.injury + 0.34, 0.25, 0.95);
-    if (this.isResponder) this.injury = Math.min(this.injury, 0.45);
+    if (this.isResponder && this.role !== 'doctor') this.injury = Math.min(this.injury, 0.45);
+    if (critical) this.startBleedout(wasCritical);
+    else { this.bleedTimer = 0; this.bleedDur = 0; }
     // paint splats stick to body parts
     for (const idx of [0, 2, 3, 14]) {
       if (chance(0.72)) this.splats.push({ idx, color, r: idx === 0 ? 7 : rand(11, 7), ox: rand(8, -8), oy: rand(6, -6) });
@@ -673,10 +755,12 @@ export class Ragdoll {
   }
 
   receiveTreatment(healer) {
-    if (this.removed || this.cuffed) return;
+    if (this.removed || this.cuffed || this.dead) return;
     this.bandaged = true;
     this.critical = false;
     this.needsHelp = false;
+    this.bleedTimer = 0;
+    this.bleedDur = 0;
     this.holdStill = false;
     this.panicked = false;
     this.panicTimer = 0;
@@ -707,9 +791,12 @@ export class Ragdoll {
 
   // Called by the game when a car taps an ambient walker, etc.
   recover() {
+    if (this.dead) return;
     this.injury = 0;
     this.critical = false;
     this.needsHelp = false;
+    this.bleedTimer = 0;
+    this.bleedDur = 0;
     this.limpTimer = 0;
     if (this.state === 'limp') this.state = this.isResponder ? 'idle' : 'walk';
   }
@@ -815,6 +902,35 @@ export class Ragdoll {
       if (this.bubble.t >= this.bubble.ttl) this.bubble = null;
     }
 
+    // The dead stay down; their bodies still settle under physics.
+    if (this.dead) {
+      this.deadTimer += dt;
+      if (this.state === 'ragdoll' || this.state === 'down') {
+        this.physicsStep(dt);
+        if (this.state === 'ragdoll') {
+          this.ragdollTimer += dt;
+          if (!this.grabbed && (this.ragdollTimer > 2.35 || (this.ragdollTimer > 0.42 && this.energy < 0.015))) {
+            this.enterDown();
+          }
+        } else if (!this.grabbed) {
+          this.downTimer += dt;
+        }
+      }
+      return;
+    }
+
+    // Critical injuries bleed out unless a healer stabilises them in time.
+    if (this.critical && !this.bandaged) {
+      if (this.bleedDur <= 0) this.startBleedout();
+      if (!this.holdStill) {
+        this.bleedTimer = Math.max(0, this.bleedTimer - dt);
+        if (this.bleedTimer <= 0) {
+          this.die('injuries');
+          return;
+        }
+      }
+    }
+
     // Physics states
     if (this.state === 'ragdoll' || this.state === 'down') {
       this.physicsStep(dt);
@@ -825,7 +941,7 @@ export class Ragdoll {
         }
       } else if (this.state === 'down') {
         this.downTimer += dt;
-        if (!this.grabbed && !this.needsHelp && !(this.critical && !this.isResponder) && this.downTimer >= this.getupDelay) {
+        if (!this.grabbed && !this.needsHelp && !this.isCriticalDown() && this.downTimer >= this.getupDelay) {
           this.startGetUp();
         }
       }

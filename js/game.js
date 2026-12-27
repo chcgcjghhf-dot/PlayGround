@@ -52,6 +52,9 @@ export class Game {
     this.floaters = [];
     this.amb = new Ambulance();
     this.doctor = null;
+    this.doctorRespawnTimer = 0;
+    this.doctorRespawnDelay = 5;
+    this.deaths = 0;
 
     this.rescues = 0;
     this.assists = 0;
@@ -177,6 +180,8 @@ export class Game {
     this.rescues = 0;
     this.assists = 0;
     this.score = 0;
+    this.deaths = 0;
+    this.doctorRespawnTimer = 0;
     this.combo = 0;
     this.comboTimer = 0;
     this.eventTimer = 0;
@@ -213,12 +218,9 @@ export class Game {
     this.updateHud(true);
   }
 
-  buildWorld() {
-    this.idCounter = 0;
-
-    // Dr. Wren outside the clinic.
+  spawnDoctor(opts = {}) {
     const doctor = new Ragdoll(this, {
-      role: 'doctor', x: 1368, depthY: 647, dir: 1, special: true, speed: 30,
+      role: 'doctor', x: opts.x ?? 1368, depthY: opts.depthY ?? 647, dir: 1, special: true, speed: 30,
     });
     doctor.aiState = 'home';
     doctor.dispatched = false;
@@ -231,9 +233,34 @@ export class Game {
     doctor.homeX = 1335;
     doctor.wanderX = 1368;
     doctor.wanderTimer = 4;
-    doctor.nextChat = 6;
+    doctor.nextChat = this.time + 6;
     this.doctor = doctor;
     this.ragdolls.push(doctor);
+    return doctor;
+  }
+
+  respawnDoctor() {
+    const old = this.doctor;
+    if (old) {
+      old.removed = true;
+      if (this.hovered === old) this.clearHover();
+      if (this.drag && this.drag.r === old) this.endDrag(false);
+    }
+    this.ragdolls = this.ragdolls.filter((r) => !r.removed);
+    this.doctorRespawnTimer = 0;
+    const doc = this.spawnDoctor();
+    doc.say(pick(['Dr. Wren, reporting back for duty!', 'Did somebody call for a doctor?', "I'm back — who needs patching?"]), { priority: 4, ttl: 2.4 });
+    this.showToast('Dr. Wren is back on duty!', 'info', 'DOCTOR BACK');
+    this.sfx.pop();
+    this.updateHud(true);
+    return doc;
+  }
+
+  buildWorld() {
+    this.idCounter = 0;
+
+    // Dr. Wren outside the clinic.
+    this.spawnDoctor();
 
     // Ambient neighbours with distinct curated looks.
     const looks = shuffled(CURATED_LOOKS);
@@ -674,7 +701,11 @@ export class Game {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) this.combo = 0;
     }
-    if (this.doctor.cd > 0) this.doctor.cd = Math.max(0, this.doctor.cd - dt);
+    if (this.doctor && this.doctor.cd > 0) this.doctor.cd = Math.max(0, this.doctor.cd - dt);
+    if (this.doctorRespawnTimer > 0) {
+      this.doctorRespawnTimer = Math.max(0, this.doctorRespawnTimer - dt);
+      if (this.doctorRespawnTimer === 0) this.respawnDoctor();
+    }
 
     this.updateCamera(dt);
 
@@ -846,7 +877,7 @@ export class Game {
     let best = Infinity;
     const halfW = car.halfW;
     for (const r of this.ragdolls) {
-      if (r.removed || r.isResponder) continue;
+      if (r.removed || r.dead || r.isResponder) continue;
       if (r.depthY < WORLD.ROAD_Y + 18) continue;
       if (Math.abs(r.depthY - car.groundY) > 78) continue;
       const ahead = (r.x - car.x) * car.dir;
@@ -946,12 +977,15 @@ export class Game {
       if (car.wrecked || car.speed < 42) continue;
       const halfW = car.halfW;
       for (const r of this.ragdolls) {
-        if (r.removed || r.isResponder || r.grabbed) continue;
+        if (r.removed || r.dead || r.grabbed) continue;
+        const doctor = r.role === 'doctor';
+        if (r.isResponder && !doctor) continue;
         if (r.hitCooldown > 0) continue;
         // Scripted crosswalk victims only get hit by their own event car.
         if (r.eventWalker && car.eventName !== 'speeder' && car.eventName !== 'crashSpeeder') continue;
         if (this.time < r.rescueGrace) continue;
-        if (!['walk', 'idle', 'limp', 'run'].includes(r.state)) continue;
+        const inTrafficState = ['walk', 'idle', 'limp', 'run'].includes(r.state) || (doctor && r.state === 'treat');
+        if (!inTrafficState) continue;
         if (r.depthY < WORLD.ROAD_Y + 20) continue;
         if (Math.abs(r.depthY - car.groundY) > 64) continue;
         const overlap = Math.abs(r.x - car.x) < halfW + 12;
@@ -1007,7 +1041,7 @@ export class Game {
     if (car.shotCount >= 3) return;
     const victims = [];
     for (const r of this.ragdolls) {
-      if (r.removed || r.isResponder || car.shotTargets.has(r)) continue;
+      if (r.removed || r.dead || r.isResponder || car.shotTargets.has(r)) continue;
       if (r.hitCooldown > 0) continue;
       if (this.time < r.rescueGrace) continue;
       if (r.depthY > WORLD.CURB_Y + 10) continue;
@@ -1379,7 +1413,7 @@ export class Game {
   }
 
   removeRagdoll(r) {
-    if (r === this.doctor) return;
+    if (r === this.doctor && !r.dead) return;
     r.removed = true;
     if (this.hovered === r) this.clearHover();
   }
@@ -1393,14 +1427,14 @@ export class Game {
   }
 
   sayAround(x, radius, line, priority = 1) {
-    const near = this.ragdolls.filter((r) => !r.removed && !r.isResponder && !r.isSuspect && !r.cuffed && Math.abs(r.x - x) < radius && !r.bubble);
+    const near = this.ragdolls.filter((r) => !r.removed && !r.dead && !r.isResponder && !r.isSuspect && !r.cuffed && Math.abs(r.x - x) < radius && !r.bubble);
     if (!near.length) return;
     pick(near).say(line, { priority, ttl: 2.2 });
   }
 
   reactBystanders(source, max = 2, lines = BYSTANDER_LINES) {
     const near = this.ragdolls
-      .filter((r) => r !== source && !r.removed && !r.isResponder && !r.isSuspect && !r.cuffed && !r.grabbed &&
+      .filter((r) => r !== source && !r.removed && !r.dead && !r.isResponder && !r.isSuspect && !r.cuffed && !r.grabbed &&
         ['walk', 'idle', 'limp', 'run', 'down', 'ragdoll'].includes(r.state) &&
         Math.abs(r.x - source.x) < 310)
       .sort((a, b) => Math.abs(a.x - source.x) - Math.abs(b.x - source.x));
@@ -1433,10 +1467,36 @@ export class Game {
       this.addFloater(cx, cy - 54, pick(['SPLAT!', 'SPLOOSH!']), color, 20);
     }
 
-    if (patient.critical && !patient.isResponder) {
-      this.showToast(`${patient.name} is down and needs help!`, 'danger', 'CRITICAL');
+    // Interrupted healers drop what they were doing (Dr. Wren included).
+    if (patient.treating || patient.claimedTarget) this.cancelHealerAction(patient);
+    this.cancelClaimFor(patient);
+
+    if (patient.critical && (!patient.isResponder || patient.role === 'doctor')) {
+      if (patient.role === 'doctor') {
+        this.showToast('Dr. Wren is down and needs help!', 'danger', 'DOCTOR DOWN');
+      } else {
+        this.showToast(`${patient.name} is down and needs help!`, 'danger', 'CRITICAL');
+      }
     }
     this.reactBystanders(patient, 1);
+  }
+
+  onRagdollDied(r, cause = 'injuries') {
+    if (!r || r.removed) return;
+    this.deaths = (this.deaths || 0) + 1;
+    const p = r.pts && r.pts[0] ? r.pts[0] : { x: r.x, y: r.depthY - 50 };
+    const fx = clamp(p.x, 40, WORLD.W - 40);
+    const fy = clamp(p.y - 44, 110, r.depthY - 24);
+    this.addFloater(fx, fy, 'R.I.P.', '#c9bda6', 19);
+    this.spawnDust(clamp(p.x, 40, WORLD.W - 40), r.depthY, 5);
+    if (this.sfx && typeof this.sfx.death === 'function') this.sfx.death();
+    if (r === this.doctor) {
+      this.doctorRespawnTimer = this.doctorRespawnDelay || 5;
+      this.showToast('Dr. Wren died in the line of duty! A replacement is on the way...', 'danger', 'DOCTOR DOWN');
+    } else {
+      this.showToast(`${r.name} died from their injuries.`, 'danger', 'LOST');
+    }
+    this.updateHud(true);
   }
 
   cancelClaimFor(target) {
@@ -1469,7 +1529,7 @@ export class Game {
 
   tryAmbulanceDrop(r) {
     const amb = this.amb;
-    if (amb.state !== 'parked' || !r || r.removed || r.isResponder || r.bandaged || r.cuffed || r.arrested) return;
+    if (amb.state !== 'parked' || !r || r.removed || r.dead || r.isResponder || r.bandaged || r.cuffed || r.arrested) return;
     if (!(r.critical || r.needsHelp)) return;
     const rearX = amb.x - amb.dir * 116;
     const bc = r.bodyCenter();
@@ -1490,7 +1550,7 @@ export class Game {
   // HEALERS: DOCTOR + PARAMEDICS
   // -------------------------------------------------------------------------
   validTargetFor(h, t, allowAssist) {
-    if (!t || t.removed || t.isResponder || t.grabbed) return false;
+    if (!t || t.removed || t.dead || t.isResponder || t.grabbed) return false;
     if (t.cuffed || t.arrested || t.bandaged) return false;
     if (t.claimedBy && t.claimedBy !== h) return false;
     if (this.time < t.rescueGrace) return false;
@@ -1514,7 +1574,7 @@ export class Game {
     let best = null;
     let bestScore = Infinity;
     for (const t of this.ragdolls) {
-      if (t === healer || t.removed || t.isResponder || t.grabbed || t.bandaged || t.cuffed || t.arrested) continue;
+      if (t === healer || t.removed || t.dead || t.isResponder || t.grabbed || t.bandaged || t.cuffed || t.arrested) continue;
       if (t.claimedBy && t.claimedBy !== healer) continue;
       if (this.time < t.rescueGrace) continue;
       if (t.state === 'gettingUp' || t.state === 'treat') continue;
@@ -1538,7 +1598,7 @@ export class Game {
 
   updateHealers(dt) {
     const doc = this.doctor;
-    if (doc && !doc.removed) {
+    if (doc && !doc.removed && !doc.dead) {
       const dispatched = !!doc.dispatched;
       this.updateSingleHealer(doc, dt, {
         // Dr. Wren potters around the clinic; serious casualties need the player to call her (Q).
@@ -1570,6 +1630,7 @@ export class Game {
   }
 
   updateSingleHealer(h, dt, cfg) {
+    if (h.dead) return;
     // A knocked-down responder drops whatever they were doing.
     if (h.isDynamic() || h.state === 'gettingUp') {
       if (h.treating || h.claimedTarget) this.cancelHealerAction(h);
@@ -1835,7 +1896,7 @@ export class Game {
   pickAmbulancePatient() {
     const center = this.visibleCenter();
     const cands = this.ragdolls.filter((r) =>
-      !r.removed && !r.isResponder && !r.grabbed && !r.bandaged && !r.cuffed && !r.arrested &&
+      !r.removed && !r.dead && !r.isResponder && !r.grabbed && !r.bandaged && !r.cuffed && !r.arrested &&
       (r.critical || r.needsHelp) && r.state !== 'gettingUp' &&
       (!r.claimedBy || r.claimedBy === null));
     if (!cands.length) return null;
@@ -1867,7 +1928,7 @@ export class Game {
     const target = this.pickAmbulancePatient();
     if (!target) {
       this.sfx.click();
-      const anyInjured = this.ragdolls.some((r) => !r.isResponder && !r.removed && !r.bandaged && !r.cuffed && !r.arrested && (r.critical || r.needsHelp || r.state === 'limp'));
+      const anyInjured = this.ragdolls.some((r) => !r.isResponder && !r.removed && !r.dead && !r.bandaged && !r.cuffed && !r.arrested && (r.critical || r.needsHelp || r.state === 'limp'));
       this.showToast(anyInjured ? 'Dr. Wren already has this one covered!' : 'All quiet on Maple Street — nobody needs a ride yet!', 'info', 'ALL QUIET');
       return;
     }
@@ -2007,6 +2068,12 @@ export class Game {
     if (this.state !== 'playing') return;
     this.sfx.unlock();
     const d = this.doctor;
+    if (!d || d.dead || d.removed) {
+      this.sfx.click();
+      const wait = Math.max(1, Math.ceil(this.doctorRespawnTimer || this.doctorRespawnDelay || 5));
+      this.showToast(`Dr. Wren is down! A replacement arrives in ${wait}s.`, 'warn', 'DOCTOR DOWN');
+      return;
+    }
     if (d.isDynamic() || d.state === 'gettingUp') {
       this.sfx.click();
       this.showToast('Dr. Wren is down! Give her a moment to dust off.', 'warn', 'DOCTOR DOWN');
@@ -2030,7 +2097,7 @@ export class Game {
     const target = this.findTarget(d, 6000, false);
     if (!target) {
       this.sfx.click();
-      const handled = this.ragdolls.some((r) => !r.isResponder && !r.removed && !r.bandaged && !r.cuffed && !r.arrested && (r.critical || r.needsHelp) && r.claimedBy);
+      const handled = this.ragdolls.some((r) => !r.isResponder && !r.removed && !r.dead && !r.bandaged && !r.cuffed && !r.arrested && (r.critical || r.needsHelp) && r.claimedBy);
       this.showToast(
         handled ? 'The paramedics already have this one covered!' : 'Dr. Wren: Everyone looks fine for now!',
         'info', handled ? 'COVERED' : 'ALL CLEAR',
@@ -2162,7 +2229,7 @@ export class Game {
     const cops = [];
     const crooks = [];
     for (const r of this.ragdolls) {
-      if (r.removed) continue;
+      if (r.removed || r.dead) continue;
       if (r.role === 'police') cops.push(r);
       else if (r.role === 'criminal') crooks.push(r);
     }
@@ -2174,9 +2241,9 @@ export class Game {
     // Dispatch a backup officer if crooks are still unclaimed.
     this.backupCd = Math.max(0, this.backupCd - dt);
     const borrowed = this.ragdolls.filter((r) =>
-      !r.removed && r.role === 'criminal' && !r.arrested && !r.claimedByCop &&
+      !r.removed && !r.dead && r.role === 'criminal' && !r.arrested && !r.claimedByCop &&
       (r.wanted || r.aiState === 'menace'));
-    const liveCops = this.ragdolls.filter((r) => !r.removed && r.role === 'police');
+    const liveCops = this.ragdolls.filter((r) => !r.removed && !r.dead && r.role === 'police');
     if (borrowed.length > 0 && liveCops.length < 5 && this.backupCd <= 0) {
       const leftSide = borrowed[0].x < WORLD.W / 2;
       const bx = leftSide ? 66 : WORLD.W - 66;
@@ -2194,7 +2261,7 @@ export class Game {
     // New troublemakers keep trickling onto the street.
     this.crimeTimer -= dt;
     if (this.crimeTimer <= 0) {
-      const active = this.ragdolls.filter((r) => !r.removed && r.role === 'criminal' && !r.arrested).length;
+      const active = this.ragdolls.filter((r) => !r.removed && !r.dead && r.role === 'criminal' && !r.arrested).length;
       const maxActive = this.time > 55 ? 5 : 4;
       if (active < maxActive) {
         this.spawnCrimeWave();
@@ -2221,9 +2288,9 @@ export class Game {
   assignPoliceTargets(cops, crooks) {
     for (const r of crooks) r.claimedByCop = null;
     for (const cop of cops) {
-      if (cop.removed) continue;
+      if (cop.removed || cop.dead) continue;
       const t = cop.targetCriminal;
-      if (!t || t.removed) { cop.targetCriminal = null; continue; }
+      if (!t || t.removed || t.dead) { cop.targetCriminal = null; continue; }
       const downCop = cop.isDynamic() || cop.grabbed;
       // A knocked-down or grabbed officer drops the pursuit so a colleague can step in.
       if (downCop) { cop.targetCriminal = null; continue; }
@@ -2237,11 +2304,11 @@ export class Game {
     }
 
     for (const cop of cops) {
-      if (cop.removed || cop.targetCriminal || cop.isDynamic() || cop.state === 'gettingUp') continue;
+      if (cop.removed || cop.dead || cop.targetCriminal || cop.isDynamic() || cop.state === 'gettingUp') continue;
       let best = null;
       let bestScore = Infinity;
       for (const r of crooks) {
-        if (r.removed || r.claimedByCop) continue;
+        if (r.removed || r.dead || r.claimedByCop) continue;
         if (r.arrested && !r.cuffed) continue;
         if (!r.cuffed) {
           // Only pursue suspects who have actually committed a crime.
@@ -2265,10 +2332,10 @@ export class Game {
   }
 
   updateOfficer(cop, dt) {
-    if (cop.removed || cop.isDynamic() || cop.state === 'gettingUp') return;
+    if (cop.removed || cop.dead || cop.isDynamic() || cop.state === 'gettingUp') return;
     cop.chaseTalkCd = Math.max(0, (cop.chaseTalkCd || 0) - dt);
     const target = cop.targetCriminal;
-    if (target && target.removed) {
+    if (target && (target.removed || target.dead)) {
       cop.targetCriminal = null;
       return;
     }
@@ -2363,7 +2430,7 @@ export class Game {
       cop.nextChat = this.time + rand(16, 8);
       if (chance(0.55)) {
         let line = pick(POLICE_PATROL_LINES);
-        const nearCrook = this.ragdolls.find((r) => !r.removed && r.role === 'criminal' && !r.arrested && !r.cuffed && Math.abs(r.x - cop.x) < 280);
+        const nearCrook = this.ragdolls.find((r) => !r.removed && !r.dead && r.role === 'criminal' && !r.arrested && !r.cuffed && Math.abs(r.x - cop.x) < 280);
         if (nearCrook) line = pick([`I've got my eye on you, ${nearCrook.name}.`, 'Keep it moving, pal.', 'No funny business on my beat.']);
         cop.say(line, { priority: 1, ttl: 2.2 });
       }
@@ -2371,7 +2438,7 @@ export class Game {
   }
 
   escortSuspect(cop, crook, dt) {
-    if (crook.removed) {
+    if (crook.removed || crook.dead) {
       cop.targetCriminal = null;
       return;
     }
@@ -2453,7 +2520,7 @@ export class Game {
   }
 
   arrestCriminal(cop, crook, grounded = false) {
-    if (!crook || crook.removed || crook.arrested) return;
+    if (!crook || crook.removed || crook.dead || crook.arrested) return;
     // Never cuff an innocent suspect who hasn't committed a crime.
     if (!crook.wanted && !crook.loot && !(crook.crimeCount > 0)) {
       cop.targetCriminal = null;
@@ -2517,7 +2584,7 @@ export class Game {
     let bestScore = Infinity;
     const cops = this.ragdolls.filter((r) => r.role === 'police' && !r.removed && !r.isDynamic() && r.state !== 'gettingUp');
     for (const r of this.ragdolls) {
-      if (r === c || r.removed) continue;
+      if (r === c || r.removed || r.dead) continue;
       if (r.isResponder || r.isSuspect) continue;
       if (r.cuffed || r.arrested || r.grabbed) continue;
       if (r.isDynamic() || r.state === 'gettingUp' || r.holdStill) continue;
@@ -2540,7 +2607,7 @@ export class Game {
     c.spookCd = (c.spookCd ?? 0) - dt;
     if (c.spookCd > 0) return;
     const cands = this.ragdolls.filter((r) =>
-      !r.removed && r !== c && !r.isResponder && !r.isSuspect && !r.cuffed && !r.grabbed &&
+      !r.removed && !r.dead && r !== c && !r.isResponder && !r.isSuspect && !r.cuffed && !r.grabbed &&
       r.panicTimer <= 0 && r.robCooldown <= 0 && !r.holdStill &&
       r !== c.victim && !r.beingRobbedBy &&
       ['walk', 'idle', 'limp'].includes(r.state) &&
@@ -2597,7 +2664,7 @@ export class Game {
   }
 
   updateCriminal(c, dt, cops) {
-    if (c.removed || c.arrested) return;
+    if (c.removed || c.arrested || c.dead) return;
     if (c.isDynamic() || c.state === 'gettingUp') {
       if (c.victim) {
         if (c.victim.beingRobbedBy === c) c.victim.beingRobbedBy = null;
