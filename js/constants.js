@@ -83,6 +83,66 @@ export const ROLE_LOOKS = {
     name: 'Dashing Dan', role: 'delivery', skin: 0, hair: 3, hairStyle: 'beanie', hat: '#f3b53f', top: 5, topStyle: 'jacket', accent: '#f3dfb8',
     bottom: 0, shoes: 2, backpack: '#a85432', satchel: true,
   },
+  police: [
+    {
+      name: 'Officer Hart', role: 'police', skin: 0, hair: 2, hairStyle: 'cap', hat: '#294a7c', cap: '#294a7c', hatAccent: '#f3c43f',
+      top: '#355b91', topStyle: 'uniform', accent: '#223a60', bottom: '#24395c', shoes: 0, badge: true, dutyBelt: true, moustache: true,
+    },
+    {
+      name: 'Officer Okafor', role: 'police', skin: 4, hair: 0, hairStyle: 'cap', hat: '#294a7c', cap: '#294a7c', hatAccent: '#f3c43f',
+      top: '#355b91', topStyle: 'uniform', accent: '#223a60', bottom: '#24395c', shoes: 0, badge: true, dutyBelt: true,
+    },
+    {
+      name: 'Officer Quill', role: 'police', skin: 2, hair: 6, hairStyle: 'ponytail', hat: '#294a7c', cap: '#294a7c', hatAccent: '#f3c43f',
+      top: '#355b91', topStyle: 'uniform', accent: '#223a60', bottom: '#24395c', shoes: 0, badge: true, dutyBelt: true,
+    },
+    {
+      name: 'Officer Boone', role: 'police', skin: 5, hair: 1, hairStyle: 'short', hat: '#294a7c', cap: '#294a7c', hatAccent: '#f3c43f',
+      top: '#355b91', topStyle: 'uniform', accent: '#223a60', bottom: '#24395c', shoes: 0, badge: true, dutyBelt: true, beard: true,
+    },
+    {
+      name: 'Officer Sato', role: 'police', skin: 1, hair: 0, hairStyle: 'bun', hat: '#294a7c', cap: '#294a7c', hatAccent: '#f3c43f',
+      top: '#355b91', topStyle: 'uniform', accent: '#223a60', bottom: '#24395c', shoes: 0, badge: true, dutyBelt: true, glasses: true,
+    },
+  ],
+  criminal: [
+    {
+      name: 'Sly Sid', role: 'criminal', skin: 1, hair: 0, hairStyle: 'beanie', hat: '#3b3f58', top: '#d7d2c4', topStyle: 'tee', striped: '#2b2531',
+      bottom: '#2b2d3a', shoes: 0, mask: 'domino', maskColor: '#23202c', title: 'SUSPECT',
+    },
+    {
+      name: 'Muggsy Mo', role: 'criminal', skin: 3, hair: 0, hairStyle: 'cap', hat: '#4a3b57', cap: '#4a3b57', top: '#4c566d', topStyle: 'hoodie',
+      accent: '#332f46', bottom: '#2d3040', shoes: 3, mask: 'bandana', maskColor: '#d94f4f', title: 'SUSPECT',
+    },
+    {
+      name: 'Vex', role: 'criminal', skin: 0, hair: 7, hairStyle: 'spiky', top: '#5a3d70', topStyle: 'jacket', accent: '#f0b43c',
+      bottom: '#333750', shoes: 1, sunglasses: true, title: 'SUSPECT',
+    },
+    {
+      name: 'Nimble Nia', role: 'criminal', skin: 2, hair: 0, hairStyle: 'bob', top: '#3e8d8a', topStyle: 'tee', striped: '#f4e6c8',
+      bottom: '#3b3150', shoes: 2, mask: 'bandana', maskColor: '#2b2531', title: 'SUSPECT',
+    },
+    {
+      name: 'Bruiser Bo', role: 'criminal', skin: 5, hair: 2, hairStyle: 'bald', top: '#7a3d3d', topStyle: 'jacket', accent: '#f2c14e',
+      bottom: '#322b3d', shoes: 4, beard: true, title: 'SUSPECT',
+    },
+    {
+      name: 'Pickpocket Pia', role: 'criminal', skin: 1, hair: 6, hairStyle: 'ponytail', top: '#c28a3d', topStyle: 'hoodie', accent: '#3d334a',
+      bottom: '#30344a', shoes: 2, mask: 'domino', maskColor: '#352b3e', title: 'SUSPECT',
+    },
+    {
+      name: 'Fingers Finn', role: 'criminal', skin: 3, hair: 1, hairStyle: 'short', top: '#4a6b5d', topStyle: 'jacket', accent: '#f0b43c',
+      bottom: '#2d3040', shoes: 3, mask: 'domino', maskColor: '#20222c', title: 'SUSPECT',
+    },
+    {
+      name: 'Madame Moxie', role: 'criminal', skin: 0, hair: 5, hairStyle: 'bun', top: '#8e3f5b', topStyle: 'dress', accent: '#f3c43f',
+      bottom: '#3b3150', shoes: 2, mask: 'bandana', maskColor: '#2d6b73', title: 'SUSPECT',
+    },
+    {
+      name: 'Two-Bit Tino', role: 'criminal', skin: 4, hair: 3, hairStyle: 'beanie', hat: '#5c7a45', top: '#b0a48a', topStyle: 'hoodie', accent: '#333750',
+      bottom: '#30344a', shoes: 0, title: 'SUSPECT',
+    },
+  ],
   driver: [
     { name: 'Artie', role: 'driver', skin: 1, hair: 3, hairStyle: 'short', top: 0, topStyle: 'jacket', accent: '#f3dfb8', bottom: 1, shoes: 0, moustache: true },
     { name: 'Greta', role: 'driver', skin: 0, hair: 6, hairStyle: 'bob', top: 1, topStyle: 'jacket', accent: '#f3dfb8', bottom: 0, shoes: 2, scarf: '#ecb443' },
@@ -206,3 +266,79 @@ export const DRIVEBY_LINES = [
 ];
 
 export const PAINT_COLORS = ['#ff5d8f', '#2ad4c8', '#ffd23f', '#a56bff', '#ff8c42'];
+
+export const POLICE_PATROL_LINES = [
+  'All quiet on Maple Street. Too quiet.',
+  'Keep moving, folks. Nothing to see.',
+  'I\'ve got my eye on you, Sid.',
+  'Stay on the sidewalk, please.',
+  'Coffee break? Not on my watch.',
+  'Maple Street\'s finest, reporting in.',
+];
+
+export const POLICE_CHASE_LINES = [
+  'Stop! Maple Street PD!',
+  'You\'re nicked, sunshine!',
+  'Freeze! Hands where I can see \'em!',
+  'That\'s far enough, pal!',
+  'Police! Stop right there!',
+];
+
+export const POLICE_ARREST_LINES = [
+  'You\'re under arrest!',
+  'Cuffs on. Nice and easy.',
+  'Book \'em, Maple Street style!',
+  'Tell it to the judge, pal.',
+  'Gotcha! You have the right to remain wobbly.',
+];
+
+export const CRIMINAL_LINES = [
+  'Heh heh heh...',
+  'Stick \'em up! ...Just kidding. Mostly.',
+  'This street\'s mine now!',
+  'Ooh, shiny!',
+  'Run! It\'s the fuzz!',
+  'I would\'ve gotten away with it too!',
+  'Cheese it!',
+  'You\'ll never take me— oh, you did.',
+];
+
+export const CRIMINAL_CRIME_LINES = {
+  snatch: ['Yoink! That\'s mine now!', 'Finders keepers, pal!', 'Thanks for the donation!'],
+  shakedown: ['Empty the pockets, pal!', 'Hand over the good stuff!', 'This is a toll street now!'],
+  spook: ['Boo! Heh heh heh!', 'Outta my way, Maple Street!', 'Rawr! Guess who!'],
+};
+
+export const CRIMINAL_CAUGHT_LINES = [
+  'Aw, crumbs!',
+  'I demand a lawyer!',
+  'Wrong street, huh?',
+  'Can I at least keep the loot?',
+  'I was just returning this bag!',
+];
+
+export const CITIZEN_ROBBED_LINES = [
+  'My bag!',
+  'Help! A mugger!',
+  'Somebody call the police!',
+  'Not my groceries!',
+  'That\'s my lunch money!',
+  'Yikes! A crook!',
+];
+
+export const CITIZEN_BUSTED_LINES = [
+  'Busted!',
+  'About time, officer!',
+  'Book \'em!',
+  'That\'s what you get, crook!',
+  'Hooray for Maple Street PD!',
+];
+
+export const CITIZEN_PANIC_LINES = [
+  'Help! A criminal!',
+  'Run!',
+  'Somebody stop them!',
+  'Police! Over here!',
+  'Eek! Not today!',
+  'Save my purse!',
+];

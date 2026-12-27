@@ -4,6 +4,9 @@ import {
   CURATED_LOOKS, ROLE_LOOKS, BYSTANDER_LINES, DOCTOR_LINES, DOCTOR_IDLE_LINES,
   MEDIC_LINES, MEDIC_ARRIVE_LINES, DRIVER_CRASH_LINES, DRIVEBY_LINES, PAINT_COLORS,
   SKIN_TONES, HAIR_COLORS, TOPS, BOTTOMS, SHOES,
+  POLICE_PATROL_LINES, POLICE_CHASE_LINES, POLICE_ARREST_LINES, CRIMINAL_LINES,
+  CRIMINAL_CRIME_LINES, CRIMINAL_CAUGHT_LINES, CITIZEN_ROBBED_LINES,
+  CITIZEN_BUSTED_LINES, CITIZEN_PANIC_LINES,
 } from './constants.js';
 import {
   clamp, lerp, rand, randInt, pick, chance, sign, dist, smoothstep, easeOutBack,
@@ -70,6 +73,15 @@ export class Game {
     this.shake = 0;
     this.paused = false;
 
+    // Police / crime wave state.
+    this.arrests = 0;
+    this.crimeTimer = 7.5;
+    this.crimeCount = 0;
+    this.backupCd = 0;
+    this.chaseBlipCd = 0;
+    this.toastAt = -99;
+    this.variantUses = { police: {}, criminal: {} };
+
     this.pointer = { x: 0, y: 0, wx: 0, wy: 0, down: false, id: null, mode: null };
     this.drag = null;
     this.pan = null;
@@ -84,12 +96,12 @@ export class Game {
 
     this.ui = {};
     const ids = [
-      'timer', 'timerFill', 'rescuePips', 'rescueCount', 'score', 'ticker',
+      'timer', 'timerFill', 'rescuePips', 'rescueCount', 'arrestCount', 'score', 'ticker',
       'muteBtn', 'pauseBtn', 'doctorBtn', 'doctorSub', 'doctorCd', 'ambulanceBtn',
       'ambulanceSub', 'ambulanceCd', 'minimap', 'minimapCanvas', 'camLeft', 'camRight',
       'startOverlay', 'pauseOverlay', 'endOverlay', 'startBtn', 'resumeBtn',
       'restartBtn', 'playAgainBtn', 'bestStart', 'endKicker', 'endTitle', 'endMsg',
-      'endRescues', 'endScore', 'endBest', 'endRating', 'best',
+      'endRescues', 'endArrests', 'endScore', 'endBest', 'endRating', 'best',
     ];
     for (const id of ids) this.ui[id] = document.getElementById(id);
 
@@ -178,6 +190,13 @@ export class Game {
     this.hornCd = 0;
     this.sirenTimer = 0;
     this.shake = 0;
+    this.arrests = 0;
+    this.crimeTimer = rand(8.5, 6.5);
+    this.crimeCount = 0;
+    this.backupCd = 0;
+    this.chaseBlipCd = 0;
+    this.toastAt = -99;
+    this.variantUses = { police: {}, criminal: {} };
     this.drag = null;
     this.pan = null;
     this.hovered = null;
@@ -239,6 +258,9 @@ export class Game {
     dan.nextChat = rand(18, 6);
     this.ragdolls.push(dan);
 
+    // Maple Street's finest and the neighbourhood's shadier characters.
+    this.spawnInitialLawAndOrder();
+
     // Initial traffic.
     const nearSpeed = [96, 104, 90];
     const farSpeed = [84, 94, 80];
@@ -287,10 +309,14 @@ export class Game {
     else if (this.rescues >= 3) rating = 'NEIGHBORHOOD HELPER';
     this.ui.endKicker.textContent = win ? 'SHIFT COMPLETE' : 'SHIFT OVER';
     this.ui.endTitle.textContent = win ? (this.rescues >= 8 ? 'Maple Street Legend!' : 'Maple Street Hero!') : 'So Close!';
-    this.ui.endMsg.textContent = win
+    const arrestNote = this.arrests > 0
+      ? ` Maple Street PD also made ${this.arrests} arrest${this.arrests === 1 ? '' : 's'}.`
+      : ' Maple Street PD is still hunting for suspects.';
+    this.ui.endMsg.textContent = (win
       ? `You rescued ${this.rescues} critical ragdolls. The bandage budget is maxed out.`
-      : `You rescued ${this.rescues} of ${TARGET_RESCUES} critical ragdolls. Maple Street needs a hero!`;
+      : `You rescued ${this.rescues} of ${TARGET_RESCUES} critical ragdolls. Maple Street needs a hero!`) + arrestNote;
     this.ui.endRescues.textContent = `${this.rescues}/${TARGET_RESCUES}`;
+    if (this.ui.endArrests) this.ui.endArrests.textContent = String(this.arrests);
     this.ui.endScore.textContent = this.score;
     this.ui.endBest.textContent = this.best;
     this.ui.endRating.textContent = rating;
@@ -657,6 +683,9 @@ export class Game {
 
     // 2. Responder AI (doctor + paramedics).
     this.updateHealers(dt);
+
+    // 2b. Crooks, patrol officers, chases and arrests.
+    this.updateLawAndOrder(dt);
 
     // 3. Traffic, collisions, drive-bys and incidents.
     this.updateTraffic(dt);
@@ -1364,14 +1393,14 @@ export class Game {
   }
 
   sayAround(x, radius, line, priority = 1) {
-    const near = this.ragdolls.filter((r) => !r.removed && !r.isResponder && Math.abs(r.x - x) < radius && !r.bubble);
+    const near = this.ragdolls.filter((r) => !r.removed && !r.isResponder && !r.isSuspect && !r.cuffed && Math.abs(r.x - x) < radius && !r.bubble);
     if (!near.length) return;
     pick(near).say(line, { priority, ttl: 2.2 });
   }
 
   reactBystanders(source, max = 2, lines = BYSTANDER_LINES) {
     const near = this.ragdolls
-      .filter((r) => r !== source && !r.removed && !r.isResponder && !r.grabbed &&
+      .filter((r) => r !== source && !r.removed && !r.isResponder && !r.isSuspect && !r.cuffed && !r.grabbed &&
         ['walk', 'idle', 'limp', 'run', 'down', 'ragdoll'].includes(r.state) &&
         Math.abs(r.x - source.x) < 310)
       .sort((a, b) => Math.abs(a.x - source.x) - Math.abs(b.x - source.x));
@@ -1440,7 +1469,7 @@ export class Game {
 
   tryAmbulanceDrop(r) {
     const amb = this.amb;
-    if (amb.state !== 'parked' || !r || r.removed || r.isResponder || r.bandaged) return;
+    if (amb.state !== 'parked' || !r || r.removed || r.isResponder || r.bandaged || r.cuffed || r.arrested) return;
     if (!(r.critical || r.needsHelp)) return;
     const rearX = amb.x - amb.dir * 116;
     const bc = r.bodyCenter();
@@ -1462,7 +1491,7 @@ export class Game {
   // -------------------------------------------------------------------------
   validTargetFor(h, t, allowAssist) {
     if (!t || t.removed || t.isResponder || t.grabbed) return false;
-    if (t.bandaged) return false;
+    if (t.cuffed || t.arrested || t.bandaged) return false;
     if (t.claimedBy && t.claimedBy !== h) return false;
     if (this.time < t.rescueGrace) return false;
     if (t.state === 'gettingUp') return false;
@@ -1485,7 +1514,7 @@ export class Game {
     let best = null;
     let bestScore = Infinity;
     for (const t of this.ragdolls) {
-      if (t === healer || t.removed || t.isResponder || t.grabbed || t.bandaged) continue;
+      if (t === healer || t.removed || t.isResponder || t.grabbed || t.bandaged || t.cuffed || t.arrested) continue;
       if (t.claimedBy && t.claimedBy !== healer) continue;
       if (this.time < t.rescueGrace) continue;
       if (t.state === 'gettingUp' || t.state === 'treat') continue;
@@ -1806,7 +1835,7 @@ export class Game {
   pickAmbulancePatient() {
     const center = this.visibleCenter();
     const cands = this.ragdolls.filter((r) =>
-      !r.removed && !r.isResponder && !r.grabbed && !r.bandaged &&
+      !r.removed && !r.isResponder && !r.grabbed && !r.bandaged && !r.cuffed && !r.arrested &&
       (r.critical || r.needsHelp) && r.state !== 'gettingUp' &&
       (!r.claimedBy || r.claimedBy === null));
     if (!cands.length) return null;
@@ -1838,7 +1867,7 @@ export class Game {
     const target = this.pickAmbulancePatient();
     if (!target) {
       this.sfx.click();
-      const anyInjured = this.ragdolls.some((r) => !r.isResponder && !r.removed && !r.bandaged && (r.critical || r.needsHelp || r.state === 'limp'));
+      const anyInjured = this.ragdolls.some((r) => !r.isResponder && !r.removed && !r.bandaged && !r.cuffed && !r.arrested && (r.critical || r.needsHelp || r.state === 'limp'));
       this.showToast(anyInjured ? 'Dr. Wren already has this one covered!' : 'All quiet on Maple Street — nobody needs a ride yet!', 'info', 'ALL QUIET');
       return;
     }
@@ -2001,7 +2030,7 @@ export class Game {
     const target = this.findTarget(d, 6000, false);
     if (!target) {
       this.sfx.click();
-      const handled = this.ragdolls.some((r) => !r.isResponder && !r.removed && !r.bandaged && (r.critical || r.needsHelp) && r.claimedBy);
+      const handled = this.ragdolls.some((r) => !r.isResponder && !r.removed && !r.bandaged && !r.cuffed && !r.arrested && (r.critical || r.needsHelp) && r.claimedBy);
       this.showToast(
         handled ? 'The paramedics already have this one covered!' : 'Dr. Wren: Everyone looks fine for now!',
         'info', handled ? 'COVERED' : 'ALL CLEAR',
@@ -2025,11 +2054,707 @@ export class Game {
   }
 
   // -------------------------------------------------------------------------
+  // POLICE & CRIMINALS
+  // -------------------------------------------------------------------------
+  pickRoleVariant(role) {
+    const list = ROLE_LOOKS[role];
+    if (!list) return undefined;
+    const uses = this.variantUses && this.variantUses[role] ? this.variantUses[role] : {};
+    const active = new Set(this.ragdolls
+      .filter((r) => !r.removed && r.role === role && r.look)
+      .map((r) => r.look.name));
+    let best = 0;
+    let bestScore = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const name = list[i].name;
+      const score = (uses[name] || 0) * 10 + (active.has(name) ? 4 : 0);
+      if (score < bestScore) { bestScore = score; best = i; }
+    }
+    const chosen = list[best].name;
+    uses[chosen] = (uses[chosen] || 0) + 1;
+    if (this.variantUses) this.variantUses[role] = uses;
+    return best;
+  }
+
+  spawnOfficer(opts = {}) {
+    const variant = opts.variant ?? this.pickRoleVariant('police');
+    const x = clamp(opts.x ?? rand(WORLD.W - 320, 320), 64, WORLD.W - 64);
+    const depthY = opts.depthY ?? rand(654, 642);
+    const cop = new Ragdoll(this, {
+      role: 'police', x, depthY, dir: opts.dir ?? (x < WORLD.W / 2 ? 1 : -1),
+      special: true, speed: 44, variant, state: 'idle',
+    });
+    cop.aiState = 'patrol';
+    cop.targetCriminal = null;
+    cop.escortDir = 0;
+    cop.waitTime = 0;
+    cop.patrolMin = clamp(opts.patrolMin ?? (x - 240), 70, WORLD.W - 70);
+    cop.patrolMax = clamp(opts.patrolMax ?? (x + 240), 70, WORLD.W - 70);
+    if (cop.patrolMin > cop.patrolMax) [cop.patrolMin, cop.patrolMax] = [cop.patrolMax, cop.patrolMin];
+    cop.patrolTarget = rand(cop.patrolMax, cop.patrolMin);
+    cop.wanderTimer = rand(4.5, 1.8);
+    cop.chaseTalkCd = rand(1.5, 0.4);
+    cop.nextChat = this.time + rand(11, 4);
+    this.ragdolls.push(cop);
+    return cop;
+  }
+
+  spawnCriminal(opts = {}) {
+    const variant = opts.variant ?? this.pickRoleVariant('criminal');
+    const x = clamp(opts.x ?? rand(WORLD.W - 160, 160), 46, WORLD.W - 46);
+    const depthY = opts.depthY ?? rand(653, 640);
+    const crook = new Ragdoll(this, {
+      role: 'criminal', x, depthY, dir: opts.dir ?? (chance(0.5) ? 1 : -1),
+      special: true, speed: 40, variant, state: 'idle',
+    });
+    crook.aiState = 'search';
+    crook.crimeType = opts.crimeType || pick(['snatch', 'shakedown', 'spook', 'snatch', 'shakedown']);
+    crook.victim = null;
+    crook.claimedByCop = null;
+    crook.actionTimer = 0;
+    crook.strutTimer = 0;
+    crook.searchDelay = opts.searchDelay ?? 0;
+    crook.spookCd = rand(1.5, 0.7);
+    crook.fleeTalkCd = 0;
+    crook.bragged = false;
+    crook.crimeCount = 0;
+    crook.wanted = false;
+    this.crimeCount++;
+    this.ragdolls.push(crook);
+    return crook;
+  }
+
+  spawnInitialLawAndOrder() {
+    // Three officers on the beat, spaced across Maple Street.
+    this.spawnOfficer({ x: 500, depthY: 647, patrolMin: 280, patrolMax: 820, dir: 1 });
+    this.spawnOfficer({ x: 1600, depthY: 650, patrolMin: 1380, patrolMax: 1880, dir: -1 });
+    this.spawnOfficer({ x: 2600, depthY: 646, patrolMin: 2300, patrolMax: 2860, dir: -1 });
+
+    // Two crooks already casing the sidewalks when the shift begins.
+    const c1 = this.spawnCriminal({ x: 1070, depthY: 648, dir: 1, crimeType: 'snatch', searchDelay: 1.2 });
+    const c2 = this.spawnCriminal({ x: 2100, depthY: 647, dir: -1, crimeType: 'shakedown', searchDelay: 1.8 });
+    c1.say(pick(CRIMINAL_LINES), { priority: 1, ttl: 2.0 });
+    c2.say(pick(CRIMINAL_LINES), { priority: 1, ttl: 2.0 });
+  }
+
+  spawnCrimeWave() {
+    const center = this.visibleCenter();
+    const cops = this.ragdolls.filter((r) => !r.removed && r.role === 'police');
+    let x = clamp(center + rand(560, -560), 100, WORLD.W - 100);
+    for (let i = 0; i < 8; i++) {
+      if (!cops.some((p) => Math.abs(p.x - x) < 230)) break;
+      x = clamp(center + rand(820, -820), 100, WORLD.W - 100);
+    }
+    const crook = this.spawnCriminal({ x, depthY: rand(654, 640), dir: chance(0.5) ? 1 : -1 });
+    crook.say(pick(['Heh heh heh...', 'Maple Street, here I come!', 'Time to cause some trouble.']), { priority: 2, ttl: 2.3 });
+    this.spawnDust(x, crook.depthY, 6);
+    this.crimeToast(`${crook.name} just showed up to cause trouble!`, 'warn', 'SUSPECT');
+    return crook;
+  }
+
+  crimeToast(text, kind = 'warn', badge = 'MAPLE ST PD') {
+    if (this.time - this.toastAt < 1.8) return;
+    this.showToast(text, kind, badge);
+  }
+
+  updateLawAndOrder(dt) {
+    if (this.state !== 'playing') return;
+    const cops = [];
+    const crooks = [];
+    for (const r of this.ragdolls) {
+      if (r.removed) continue;
+      if (r.role === 'police') cops.push(r);
+      else if (r.role === 'criminal') crooks.push(r);
+    }
+
+    this.assignPoliceTargets(cops, crooks);
+    for (const cop of cops) this.updateOfficer(cop, dt);
+    for (const crook of crooks) this.updateCriminal(crook, dt, cops);
+
+    // Dispatch a backup officer if crooks are still unclaimed.
+    this.backupCd = Math.max(0, this.backupCd - dt);
+    const borrowed = this.ragdolls.filter((r) =>
+      !r.removed && r.role === 'criminal' && !r.arrested && !r.claimedByCop &&
+      (r.wanted || r.aiState === 'menace'));
+    const liveCops = this.ragdolls.filter((r) => !r.removed && r.role === 'police');
+    if (borrowed.length > 0 && liveCops.length < 5 && this.backupCd <= 0) {
+      const leftSide = borrowed[0].x < WORLD.W / 2;
+      const bx = leftSide ? 66 : WORLD.W - 66;
+      const cop = this.spawnOfficer({
+        x: bx, dir: leftSide ? 1 : -1,
+        patrolMin: leftSide ? 70 : WORLD.W - 560,
+        patrolMax: leftSide ? 560 : WORLD.W - 70,
+      });
+      cop.say('Backup! On my way!', { priority: 3, ttl: 2.2 });
+      this.crimeToast('Officer backup responding on Maple Street!', 'info', 'BACKUP');
+      this.sfx.sirenBlip(true);
+      this.backupCd = 4.5;
+    }
+
+    // New troublemakers keep trickling onto the street.
+    this.crimeTimer -= dt;
+    if (this.crimeTimer <= 0) {
+      const active = this.ragdolls.filter((r) => !r.removed && r.role === 'criminal' && !r.arrested).length;
+      const maxActive = this.time > 55 ? 5 : 4;
+      if (active < maxActive) {
+        this.spawnCrimeWave();
+        this.crimeTimer = this.time > 55 ? rand(11.5, 8.0) : rand(13.5, 9.5);
+      } else {
+        this.crimeTimer = rand(3.5, 2.2);
+      }
+    }
+
+    // Siren chirps while a chase is visible.
+    this.chaseBlipCd = Math.max(0, this.chaseBlipCd - dt);
+    if (this.chaseBlipCd <= 0) {
+      const chaseOn = cops.some((c) => !c.removed && !c.isDynamic() && c.targetCriminal &&
+        !c.targetCriminal.arrested && Math.abs(c.x - (this.camX + this.viewW / 2)) < this.viewW * 0.6);
+      if (chaseOn) {
+        this.chaseBlipCd = rand(1.6, 0.8);
+        this.sfx.sirenBlip(chance(0.5));
+      } else {
+        this.chaseBlipCd = 0.4;
+      }
+    }
+  }
+
+  assignPoliceTargets(cops, crooks) {
+    for (const r of crooks) r.claimedByCop = null;
+    for (const cop of cops) {
+      if (cop.removed) continue;
+      const t = cop.targetCriminal;
+      if (!t || t.removed) { cop.targetCriminal = null; continue; }
+      const downCop = cop.isDynamic() || cop.grabbed;
+      // A knocked-down or grabbed officer drops the pursuit so a colleague can step in.
+      if (downCop) { cop.targetCriminal = null; continue; }
+      if (!t.cuffed && (t.grabbed || t.critical || t.needsHelp)) {
+        cop.targetCriminal = null;
+        continue;
+      }
+      if (t.arrested && !t.cuffed) { cop.targetCriminal = null; continue; }
+      if (t.claimedByCop && t.claimedByCop !== cop) { cop.targetCriminal = null; continue; }
+      t.claimedByCop = cop;
+    }
+
+    for (const cop of cops) {
+      if (cop.removed || cop.targetCriminal || cop.isDynamic() || cop.state === 'gettingUp') continue;
+      let best = null;
+      let bestScore = Infinity;
+      for (const r of crooks) {
+        if (r.removed || r.claimedByCop) continue;
+        if (r.arrested && !r.cuffed) continue;
+        if (!r.cuffed) {
+          // Only pursue suspects who have actually committed a crime.
+          if (!r.wanted && !r.loot && !(r.crimeCount > 0)) continue;
+          if (r.grabbed || r.critical || r.needsHelp) continue;
+        }
+        const d = Math.abs(r.x - cop.x) + Math.abs(r.depthY - cop.depthY) * 0.4;
+        const emergency = r.wanted || r.loot;
+        const notice = r.cuffed ? 3200 : emergency ? 2200 : 300;
+        if (!r.cuffed && d > notice) continue;
+        const score = d - (r.cuffed ? 1400 : 0) - (r.wanted ? 260 : 0) - (r.loot ? 90 : 0);
+        if (score < bestScore) { bestScore = score; best = r; }
+      }
+      if (best) {
+        cop.targetCriminal = best;
+        best.claimedByCop = cop;
+        cop.waitTime = 0;
+        cop.aiState = best.cuffed ? 'escort' : 'chase';
+      }
+    }
+  }
+
+  updateOfficer(cop, dt) {
+    if (cop.removed || cop.isDynamic() || cop.state === 'gettingUp') return;
+    cop.chaseTalkCd = Math.max(0, (cop.chaseTalkCd || 0) - dt);
+    const target = cop.targetCriminal;
+    if (target && target.removed) {
+      cop.targetCriminal = null;
+      return;
+    }
+
+    if (target && target.cuffed) {
+      this.escortSuspect(cop, target, dt);
+      return;
+    }
+
+    if (target) {
+      cop.waitTime = (cop.waitTime || 0) + dt;
+      const tx = target.isDynamic() ? target.bodyCenter().x : target.x;
+      const ty = target.depthY;
+      const dx = tx - cop.x;
+      const dy = ty - cop.depthY;
+
+      // Close enough to slap the cuffs on.
+      if (!target.isDynamic()) {
+        if (Math.abs(dx) <= 36 && Math.abs(dy) <= 26) {
+          this.arrestCriminal(cop, target, false);
+          return;
+        }
+      } else if (target.state === 'down' && !target.critical && !target.needsHelp && !target.grabbed) {
+        if (Math.abs(dx) <= 38 && Math.abs(dy) <= 26) {
+          this.arrestCriminal(cop, target, true);
+          return;
+        }
+      } else if (target.state === 'down' && Math.abs(dx) <= 38 && Math.abs(dy) <= 26) {
+        // Wait beside a badly hurt suspect until medics patch them up.
+        cop.dir = dx >= 0 ? 1 : -1;
+        cop.state = 'idle';
+        cop.pts = cop.computePose('idle');
+        return;
+      }
+
+      // Sprint after the suspect, stopping at arm's reach.
+      const reachX = clamp(tx - sign(tx - cop.x) * 16, 35, WORLD.W - 35);
+      const dloc = Math.hypot(reachX - cop.x, ty - cop.depthY);
+      if (dloc > 3) {
+        cop.aiState = 'chase';
+        cop.moveToward(reachX, ty, 244, dt);
+        cop.state = 'run';
+        cop.pts = cop.computePose('run');
+      } else {
+        cop.dir = dx >= 0 ? 1 : -1;
+        cop.depthY = ty;
+        cop.state = 'idle';
+        cop.pts = cop.computePose('idle');
+      }
+      if (Math.abs(dx) < 430 && cop.chaseTalkCd <= 0 && !cop.bubble) {
+        cop.chaseTalkCd = rand(2.8, 1.8);
+        cop.say(pick(POLICE_CHASE_LINES), { priority: 3, ttl: 2.0 });
+      }
+      // Re-check after moving this frame.
+      if (!target.isDynamic()) {
+        if (Math.abs(target.x - cop.x) <= 36 && Math.abs(target.depthY - cop.depthY) <= 26) {
+          this.arrestCriminal(cop, target, false);
+        }
+      } else if (target.state === 'down' && !target.critical && !target.needsHelp && !target.grabbed &&
+                 Math.abs(target.x - cop.x) <= 40 && Math.abs(target.depthY - cop.depthY) <= 26) {
+        this.arrestCriminal(cop, target, true);
+      }
+      return;
+    }
+
+    this.patrolOfficer(cop, dt);
+  }
+
+  patrolOfficer(cop, dt) {
+    cop.aiState = 'patrol';
+    const tx = cop.patrolTarget ?? clamp(cop.x + 120, cop.patrolMin, cop.patrolMax);
+    const dx = tx - cop.x;
+    if (Math.abs(dx) < 8) {
+      cop.wanderTimer = (cop.wanderTimer ?? 2) - dt;
+      cop.dir = dx >= 0 ? 1 : -1;
+      cop.state = 'idle';
+      cop.pts = cop.computePose('idle');
+      if (cop.wanderTimer <= 0) {
+        cop.wanderTimer = rand(5.5, 2.4);
+        cop.patrolTarget = rand(cop.patrolMax, cop.patrolMin);
+      }
+    } else {
+      cop.dir = dx > 0 ? 1 : -1;
+      cop.x += cop.dir * Math.min(Math.abs(dx), 44 * dt);
+      const ty = 647 + (cop.id % 5) - 2;
+      cop.depthY += clamp(ty - cop.depthY, -60 * dt, 60 * dt);
+      cop.state = 'walk';
+      cop.phase += dt * 4.6;
+      cop.pts = cop.computePose('walk');
+    }
+    if (!cop.bubble && this.time > (cop.nextChat || 0)) {
+      cop.nextChat = this.time + rand(16, 8);
+      if (chance(0.55)) {
+        let line = pick(POLICE_PATROL_LINES);
+        const nearCrook = this.ragdolls.find((r) => !r.removed && r.role === 'criminal' && !r.arrested && !r.cuffed && Math.abs(r.x - cop.x) < 280);
+        if (nearCrook) line = pick([`I've got my eye on you, ${nearCrook.name}.`, 'Keep it moving, pal.', 'No funny business on my beat.']);
+        cop.say(line, { priority: 1, ttl: 2.2 });
+      }
+    }
+  }
+
+  escortSuspect(cop, crook, dt) {
+    if (crook.removed) {
+      cop.targetCriminal = null;
+      return;
+    }
+    if (!cop.escortDir) {
+      cop.escortDir = crook.x < WORLD.W / 2 ? -1 : 1;
+      if (Math.abs(crook.x - WORLD.W / 2) < 180) cop.escortDir = cop.x <= crook.x ? -1 : 1;
+    }
+    const dir = cop.escortDir;
+
+    // Pause the perp-walk if the suspect is grabbed or knocked into ragdoll physics,
+    // but hurry over to where they landed so the escort can pick back up.
+    const gap = 48;
+    if (crook.grabbed || crook.isDynamic()) {
+      const waitX = clamp(crook.x - dir * gap, 46, WORLD.W - 46);
+      const dx = waitX - cop.x;
+      cop.dir = crook.x >= cop.x ? 1 : -1;
+      cop.depthY += clamp(crook.depthY - cop.depthY, -110 * dt, 110 * dt);
+      if (Math.abs(dx) > 8) {
+        cop.x += Math.sign(dx) * Math.min(Math.abs(dx), 176 * dt);
+        cop.state = 'run';
+        cop.phase += dt * 9.4;
+        cop.pts = cop.computePose('run');
+      } else {
+        cop.state = 'idle';
+        cop.pts = cop.computePose('idle');
+      }
+      return;
+    }
+
+    // If an interruption separated them, hustle back alongside the suspect first.
+    const besideX = clamp(crook.x - dir * gap, 46, WORLD.W - 46);
+    const rejoinDx = besideX - cop.x;
+    if (Math.abs(rejoinDx) > 18) {
+      cop.x += Math.sign(rejoinDx) * Math.min(Math.abs(rejoinDx), 188 * dt);
+      cop.depthY += clamp(crook.depthY - cop.depthY, -110 * dt, 110 * dt);
+      cop.dir = rejoinDx > 0 ? 1 : -1;
+      cop.state = 'run';
+      cop.phase += dt * 9.4;
+      cop.pts = cop.computePose('run');
+      crook.depthY = cop.depthY + 0.6;
+      crook.dir = dir;
+      crook.state = 'cuffed';
+      crook.pts = crook.computePose('cuffed');
+      return;
+    }
+
+    const speed = 142;
+    if ((dir < 0 && cop.x <= 59) || (dir > 0 && cop.x >= WORLD.W - 59)) {
+      // Booked at the edge of the beat.
+      this.removeRagdoll(crook);
+      crook.cuffed = true;
+      cop.loot = false;
+      this.addFloater(clamp(cop.x + dir * 24, 56, WORLD.W - 56), 792, 'BOOKED!', '#3f71b5', 20);
+      this.crimeToast(`${crook.name} was hauled off to the station!`, 'info', 'BOOKED');
+      this.sfx.pop();
+      cop.targetCriminal = null;
+      cop.escortDir = 0;
+      cop.aiState = 'patrol';
+      cop.dir = -dir;
+      cop.patrolMin = dir < 0 ? 70 : WORLD.W - 420;
+      cop.patrolMax = dir < 0 ? 420 : WORLD.W - 70;
+      cop.patrolTarget = clamp(cop.x - dir * 240, cop.patrolMin, cop.patrolMax);
+      cop.wanderTimer = rand(4, 2);
+      return;
+    }
+    cop.x = clamp(cop.x + dir * speed * dt, 58, WORLD.W - 58);
+    cop.depthY += clamp(648 - cop.depthY, -70 * dt, 70 * dt);
+    cop.dir = dir;
+    cop.state = 'walk';
+    cop.phase += dt * 6.2;
+    cop.pts = cop.computePose('walk');
+
+    crook.x = clamp(cop.x + dir * gap, 26, WORLD.W - 26);
+    crook.depthY = cop.depthY + 0.6;
+    crook.dir = dir;
+    crook.state = 'cuffed';
+    crook.phase += dt * 6.2;
+    crook.pts = crook.computePose('cuffed');
+  }
+
+  arrestCriminal(cop, crook, grounded = false) {
+    if (!crook || crook.removed || crook.arrested) return;
+    // Never cuff an innocent suspect who hasn't committed a crime.
+    if (!crook.wanted && !crook.loot && !(crook.crimeCount > 0)) {
+      cop.targetCriminal = null;
+      return;
+    }
+    crook.arrested = true;
+    crook.cuffed = true;
+    crook.wanted = false;
+    crook.critical = false;
+    crook.needsHelp = false;
+    crook.panicked = false;
+    crook.panicTimer = 0;
+    crook.cross = null;
+    crook.aiState = 'cuffed';
+    crook.escort = cop;
+    crook.dir = cop.dir;
+    crook.beingRobbedBy = null;
+    this.cancelClaimFor(crook);
+    if (crook.victim) {
+      if (crook.victim.beingRobbedBy === crook) crook.victim.beingRobbedBy = null;
+      crook.victim = null;
+    }
+    const hadLoot = !!crook.loot;
+    if (hadLoot) {
+      crook.loot = false;
+      cop.loot = true;
+    }
+    cop.targetCriminal = crook;
+    cop.aiState = 'escort';
+    cop.escortDir = 0;
+    cop.state = 'idle';
+    cop.waitTime = 0;
+
+    this.arrests++;
+    this.sfx.cuff();
+    this.addShake(3);
+    this.addFloater(crook.x, Math.max(280, crook.depthY - 128), pick(['BUSTED!', 'CUFFED!', 'GOTCHA!']), '#3f71b5', 24);
+    if (hadLoot) this.addFloater(crook.x + rand(22, -22), Math.max(260, crook.depthY - 152), 'LOOT RECOVERED!', '#b3711f', 15);
+    crook.say(pick(CRIMINAL_CAUGHT_LINES), { priority: 5, ttl: 2.8 });
+    cop.say(pick(POLICE_ARREST_LINES), { priority: 4, ttl: 2.6 });
+
+    const cheer = this.ragdolls.filter((r) => r !== crook && r !== cop && !r.removed && !r.isResponder && !r.isSuspect &&
+      !r.cuffed && r.state !== 'ragdoll' && r.state !== 'down' && !r.grabbed && Math.abs(r.x - crook.x) < 300);
+    if (cheer.length) pick(cheer).say(pick(CITIZEN_BUSTED_LINES), { priority: 2, ttl: 2.2 });
+
+    if (grounded && (crook.state === 'down' || crook.state === 'ragdoll')) {
+      // Cuffed on the pavement; they'll wobble back up and be marched off.
+      crook.state = 'down';
+      crook.getupDelay = 0.45;
+      crook.downTimer = 0.3;
+    } else {
+      crook.state = 'cuffed';
+      crook.phase = 0;
+      crook.pts = crook.computePose('cuffed');
+    }
+    this.crimeToast(`${cop.name} busted ${crook.name}!`, 'info', 'ARREST');
+  }
+
+  pickCriminalVictim(c) {
+    let best = null;
+    let bestScore = Infinity;
+    const cops = this.ragdolls.filter((r) => r.role === 'police' && !r.removed && !r.isDynamic() && r.state !== 'gettingUp');
+    for (const r of this.ragdolls) {
+      if (r === c || r.removed) continue;
+      if (r.isResponder || r.isSuspect) continue;
+      if (r.cuffed || r.arrested || r.grabbed) continue;
+      if (r.isDynamic() || r.state === 'gettingUp' || r.holdStill) continue;
+      if (r.depthY > WORLD.CURB_Y + 8) continue;
+      if (r.panicTimer > 1.2) continue;
+      if (r.robCooldown > 0 || r.eventWalker) continue;
+      if (r.cross && (r.cross.phase === 'down' || r.cross.phase === 'linger')) continue;
+      if (!['walk', 'idle', 'limp', 'run'].includes(r.state)) continue;
+      // Pick marks who aren't standing right next to a patrolling officer.
+      if (cops.some((cop) => Math.abs(cop.x - r.x) < 230)) continue;
+      const dx = Math.abs(r.x - c.x);
+      if (dx > 520) continue;
+      const score = dx + (r.state === 'limp' ? -30 : 0);
+      if (score < bestScore) { bestScore = score; best = r; }
+    }
+    return best;
+  }
+
+  spookNearbyCitizens(c, dt, radius = 120, chanceRate = 0.5) {
+    c.spookCd = (c.spookCd ?? 0) - dt;
+    if (c.spookCd > 0) return;
+    const cands = this.ragdolls.filter((r) =>
+      !r.removed && r !== c && !r.isResponder && !r.isSuspect && !r.cuffed && !r.grabbed &&
+      r.panicTimer <= 0 && r.robCooldown <= 0 && !r.holdStill &&
+      r !== c.victim && !r.beingRobbedBy &&
+      ['walk', 'idle', 'limp'].includes(r.state) &&
+      r.depthY <= WORLD.CURB_Y + 8 &&
+      Math.abs(r.x - c.x) < radius);
+    if (!cands.length) { c.spookCd = 0.35; return; }
+    if (!chance(chanceRate)) { c.spookCd = 0.35; return; }
+    c.spookCd = rand(1.5, 0.85);
+    const v = pick(cands);
+    v.panicTimer = rand(4.2, 2.8);
+    v.panicFromX = c.x;
+    v.panicked = true;
+    if (!v.bubble) v.say(pick(CITIZEN_PANIC_LINES), { priority: 3, ttl: 2.2 });
+  }
+
+  resolveCrime(c, v) {
+    c.actionTimer = 0;
+    c.bragged = false;
+    const type = c.crimeType;
+    if (v) {
+      if (v.beingRobbedBy === c) v.beingRobbedBy = null;
+      v.robCooldown = 10;
+      v.panicTimer = rand(4.8, 3.6);
+      v.panicFromX = c.x;
+      v.panicked = true;
+      v.cross = null;
+    }
+    c.victim = null;
+    c.crimeCount = (c.crimeCount || 0) + 1;
+    c.wanted = true;
+    const tx = v ? v.x : c.x;
+    const ty = v ? v.depthY : c.depthY;
+    if (type === 'snatch' || type === 'shakedown') {
+      c.loot = true;
+      c.aiState = 'strut';
+      c.strutTimer = rand(4.2, 2.4);
+      c.dir = chance(0.5) ? 1 : -1;
+      c.say(pick(['Heh heh heh...', 'Easy money!', 'What a haul!']), { priority: 3, ttl: 2.0 });
+      this.spawnDust(tx, ty, 5);
+      this.addFloater(tx, ty - 104, type === 'snatch' ? 'SNATCHED!' : 'SHAKEDOWN!', '#c23b6b', 20);
+      this.crimeToast(type === 'snatch'
+        ? `${c.name} snatched a bag on Maple Street!`
+        : `${c.name} is shaking down folks on Maple Street!`, 'danger', 'CROOK');
+      this.sfx.pop();
+    } else {
+      c.aiState = 'search';
+      c.searchDelay = rand(0.8, 0.3);
+      this.addFloater(tx, ty - 104, pick(['EEK!', 'YIKES!', 'RUN!']), '#c23b6b', 19);
+      this.crimeToast(`${c.name} is terrorising Maple Street!`, 'danger', 'CROOK');
+      this.sfx.whoosh();
+    }
+    c.crimeType = pick(['snatch', 'shakedown', 'spook', 'snatch', 'shakedown']);
+    if (v) this.reactBystanders(v, 1, CITIZEN_PANIC_LINES);
+  }
+
+  updateCriminal(c, dt, cops) {
+    if (c.removed || c.arrested) return;
+    if (c.isDynamic() || c.state === 'gettingUp') {
+      if (c.victim) {
+        if (c.victim.beingRobbedBy === c) c.victim.beingRobbedBy = null;
+        c.victim = null;
+      }
+      return;
+    }
+    let v = c.victim;
+    if (v && (v.removed || v.isDynamic() || v.grabbed || v.robCooldown > 0 || v.cuffed || v.isResponder || v.isSuspect || v.depthY > WORLD.CURB_Y + 10)) {
+      if (v.beingRobbedBy === c) v.beingRobbedBy = null;
+      c.victim = null;
+      v = null;
+      c.actionTimer = 0;
+    }
+
+    // Bolting from the law takes priority over any caper.
+    let chaser = null;
+    let nearCop = null;
+    let nearCopD = Infinity;
+    for (const cop of cops) {
+      if (cop.removed || cop.isDynamic() || cop.state === 'gettingUp') continue;
+      if (cop.targetCriminal === c) { chaser = cop; break; }
+      const d = Math.abs(cop.x - c.x);
+      if (d < nearCopD) { nearCopD = d; nearCop = cop; }
+    }
+    const fleeRange = c.wanted ? 430 : 140;
+    const threat = chaser || (nearCop && nearCopD < fleeRange ? nearCop : null);
+    if (threat) {
+      if (v) {
+        if (v.beingRobbedBy === c) v.beingRobbedBy = null;
+        c.victim = null;
+        v = null;
+        c.actionTimer = 0;
+      }
+      c.aiState = 'flee';
+      const away = c.x >= threat.x ? 1 : -1;
+      if (c.x < 62) c.dir = 1;
+      else if (c.x > WORLD.W - 62) c.dir = -1;
+      else c.dir = away;
+      c.x = clamp(c.x + c.dir * 160 * dt, 36, WORLD.W - 36);
+      c.depthY += clamp(648 - c.depthY, -80 * dt, 80 * dt);
+      c.state = 'run';
+      c.phase += dt * 12.5;
+      c.pts = c.computePose('run');
+      c.spookCd = Math.max(c.spookCd ?? 0, 0.4);
+      c.fleeTalkCd = Math.max(0, (c.fleeTalkCd || 0) - dt);
+      if (c.fleeTalkCd <= 0 && !c.bubble) {
+        c.fleeTalkCd = rand(3.8, 2.2);
+        c.say(chaser ? pick(['Run! It\'s the fuzz!', 'Cheese it!', 'You\'ll never catch me!']) : pick(CRIMINAL_LINES), { priority: 3, ttl: 2.0 });
+      }
+      this.spookNearbyCitizens(c, dt, 105, 0.45);
+      return;
+    }
+    c.fleeTalkCd = Math.max(0, (c.fleeTalkCd || 0) - dt);
+    c.searchDelay = Math.max(0, (c.searchDelay || 0) - dt);
+    if (c.searchDelay > 0) {
+      c.state = 'idle';
+      c.pts = c.computePose('idle');
+      return;
+    }
+
+    // Sauntering off with the loot.
+    if (c.aiState === 'strut') {
+      c.strutTimer -= dt;
+      c.x += c.dir * 46 * dt;
+      if (c.x > WORLD.W - 70) { c.x = WORLD.W - 70; c.dir = -1; }
+      else if (c.x < 70) { c.x = 70; c.dir = 1; }
+      c.depthY += clamp(648 - c.depthY, -70 * dt, 70 * dt);
+      c.state = 'walk';
+      c.phase += dt * 4.8;
+      c.pts = c.computePose('walk');
+      this.spookNearbyCitizens(c, dt, 140, 0.55);
+      if (c.strutTimer <= 0) c.aiState = 'search';
+      if (!c.bubble && chance(dt * 0.35)) {
+        c.say(pick(['Heh heh heh...', 'Easy money!', 'What a haul!', 'Maple Street\'s my piggy bank!']), { priority: 1, ttl: 2.2 });
+      }
+      return;
+    }
+
+    // Mid-crime: lean in and grab the goods.
+    if (c.aiState === 'menace' && v) {
+      c.actionTimer += dt;
+      const dx = v.x - c.x;
+      c.dir = dx >= 0 ? 1 : -1;
+      c.x += clamp(v.x - c.x - c.dir * 34, -24 * dt, 24 * dt);
+      c.depthY += clamp(v.depthY - c.depthY, -50 * dt, 50 * dt);
+      c.state = 'menace';
+      c.pts = c.computePose('menace');
+      if (!c.bragged) {
+        c.bragged = true;
+        c.say(pick(CRIMINAL_CRIME_LINES[c.crimeType] || CRIMINAL_LINES), { priority: 4, ttl: 2.2 });
+        v.say(pick(CITIZEN_ROBBED_LINES), { priority: 4, ttl: 2.2 });
+        v.dir = c.dir;
+      }
+      if (c.actionTimer >= 0.62) this.resolveCrime(c, v);
+      return;
+    }
+
+    // Pick a mark, then move in.
+    if (!v) {
+      v = this.pickCriminalVictim(c);
+      if (v) {
+        c.victim = v;
+        v.beingRobbedBy = c;
+        c.actionTimer = 0;
+        c.bragged = false;
+        c.aiState = 'search';
+      }
+    }
+    if (!v) {
+      c.aiState = 'search';
+      c.x += c.dir * 34 * dt;
+      if (c.x > WORLD.W - 80) { c.x = WORLD.W - 80; c.dir = -1; }
+      else if (c.x < 80) { c.x = 80; c.dir = 1; }
+      c.depthY += clamp(648 - c.depthY, -50 * dt, 50 * dt);
+      c.state = 'walk';
+      c.phase += dt * 4.2;
+      c.pts = c.computePose('walk');
+      this.spookNearbyCitizens(c, dt, 130, 0.5);
+      if (!c.bubble && chance(dt * 0.25)) {
+        c.say(pick(['Heh heh heh...', 'Who\'s got loose pockets?', 'Trouble, anyone?']), { priority: 1, ttl: 2.0 });
+      }
+      return;
+    }
+
+    const dx = v.x - c.x;
+    const dir = dx >= 0 ? 1 : -1;
+    const wantX = v.x - dir * 36;
+    const sp = c.crimeType === 'snatch' ? 118 : 86;
+    const ddx = wantX - c.x;
+    const ddy = v.depthY - c.depthY;
+    const closeX = Math.abs(ddx) <= 4;
+    const closeY = Math.abs(ddy) <= 5;
+    if (!closeX) {
+      c.dir = ddx > 0 ? 1 : -1;
+      c.x += c.dir * Math.min(Math.abs(ddx), sp * dt);
+    }
+    if (!closeY) c.depthY += clamp(ddy, -sp * dt, sp * dt);
+    c.phase += dt * (sp > 100 ? 9.6 : 7.2);
+    c.state = sp > 100 ? 'run' : 'walk';
+    c.pts = c.computePose(c.state);
+    this.spookNearbyCitizens(c, dt, c.state === 'run' ? 120 : 95, 0.55);
+    if (closeX && closeY) {
+      c.aiState = 'menace';
+      c.actionTimer = 0;
+      c.bragged = false;
+      c.dir = dx >= 0 ? 1 : -1;
+    }
+  }
+
+  // -------------------------------------------------------------------------
   // HUD / TOASTS / MINIMAP
   // -------------------------------------------------------------------------
   showToast(text, kind = 'info', badge = 'NEWS') {
     const el = this.ui.ticker;
     if (!el) return;
+    this.toastAt = this.time;
     el.className = `ticker show kind-${kind}`;
     el.replaceChildren();
     const b = document.createElement('span');
@@ -2080,6 +2805,11 @@ export class Game {
         }
       });
       ui.timer.closest('.hud').classList.toggle('goal-met', this.rescues >= TARGET_RESCUES);
+    }
+
+    if (force || prev.arrests !== this.arrests) {
+      prev.arrests = this.arrests;
+      if (ui.arrestCount) ui.arrestCount.textContent = String(this.arrests);
     }
 
     if (force || prev.score !== this.score) {
@@ -2300,6 +3030,33 @@ export class Game {
         g.arc(x, y, 3.4, 0, Math.PI * 2);
         g.fill();
         g.stroke();
+      } else if (r.isSuspect) {
+        if (!r.cuffed && r.wanted && Math.floor((this.realTime || 0) * 3 + r.id) % 2 === 0) {
+          g.strokeStyle = '#d23c82';
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.arc(x, y, 5.4, 0, Math.PI * 2);
+          g.stroke();
+        }
+        g.fillStyle = r.cuffed ? '#c98aa9' : '#c72e78';
+        g.strokeStyle = '#fff8e9';
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.arc(x, y, 3.2, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      } else if (r.role === 'police') {
+        g.fillStyle = '#1f4f8f';
+        g.strokeStyle = '#fff8e9';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.arc(x, y, 3.6, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#f3c43f';
+        g.beginPath();
+        g.arc(x, y, 1.3, 0, Math.PI * 2);
+        g.fill();
       } else if (r.isResponder) {
         g.fillStyle = r.role === 'doctor' ? '#1a9e98' : '#3f71b5';
         g.strokeStyle = '#fff8e9';

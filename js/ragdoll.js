@@ -36,9 +36,18 @@ function resolveLook(role, override, variant) {
   else if (role === 'paramedic') raw = { ...(variant === 'B' ? ROLE_LOOKS.paramedicB : ROLE_LOOKS.paramedicA) };
   else if (role === 'driver') raw = { ...pick(ROLE_LOOKS.driver) };
   else if (role === 'delivery') raw = { ...ROLE_LOOKS.delivery };
-  else raw = { ...pick(CURATED_LOOKS) };
+  else if (role === 'police') {
+    const list = ROLE_LOOKS.police;
+    const i = Number.isInteger(variant) ? ((variant % list.length) + list.length) % list.length : Math.floor(Math.random() * list.length);
+    raw = { ...list[i] };
+  } else if (role === 'criminal') {
+    const list = ROLE_LOOKS.criminal;
+    const i = Number.isInteger(variant) ? ((variant % list.length) + list.length) % list.length : Math.floor(Math.random() * list.length);
+    raw = { ...list[i] };
+  } else raw = { ...pick(CURATED_LOOKS) };
   raw = { ...raw, ...(override || {}) };
   const col = (v, arr) => (typeof v === 'number' ? arr[((v % arr.length) + arr.length) % arr.length] : v);
+  const fallbackTitle = role === 'doctor' ? 'DOCTOR' : role === 'paramedic' ? 'PARAMEDIC' : role === 'police' ? 'POLICE' : role === 'criminal' ? 'SUSPECT' : null;
   return {
     ...raw,
     skin: col(raw.skin, SKIN_TONES),
@@ -48,7 +57,7 @@ function resolveLook(role, override, variant) {
     shoes: col(raw.shoes, SHOES),
     hairStyle: raw.hairStyle || 'short',
     topStyle: raw.topStyle || 'tee',
-    title: raw.title || (role === 'doctor' ? 'DOCTOR' : role === 'paramedic' ? 'PARAMEDIC' : null),
+    title: raw.title || fallbackTitle,
   };
 }
 
@@ -77,7 +86,8 @@ export class Ragdoll {
     this.game = game;
     this.id = ++game.idCounter;
     this.role = opts.role || 'citizen';
-    this.isResponder = this.role === 'doctor' || this.role === 'paramedic';
+    this.isResponder = this.role === 'doctor' || this.role === 'paramedic' || this.role === 'police';
+    this.isSuspect = this.role === 'criminal';
     this.look = resolveLook(this.role, opts.look, opts.variant);
     this.name = opts.name || this.look.name || 'Ragdoll';
     this.x = opts.x ?? 500;
@@ -107,6 +117,16 @@ export class Ragdoll {
     this.splats = [];
     this.hitCooldown = 0;
     this.eventWalker = false;
+    this.panicked = false;
+    this.panicTimer = 0;
+    this.panicFromX = null;
+    this.robCooldown = 0;
+    this.cuffed = false;
+    this.arrested = false;
+    this.loot = false;
+    this.wanted = false;
+    this.beingRobbedBy = null;
+    this.escort = null;
 
     // state timers
     this.ragdollTimer = 0;
@@ -186,17 +206,20 @@ export class Ragdoll {
       return pts;
     }
 
-    const moving = mode === 'walk' || mode === 'run' || mode === 'limp';
+    const cuffed = mode === 'cuffed';
+    const menacing = mode === 'menace';
+    const moving = mode === 'walk' || mode === 'run' || mode === 'limp' || cuffed;
     const running = mode === 'run';
     const limping = mode === 'limp';
-    const amp = running ? 21.5 : limping ? 14 : 15.5;
+    const amp = running ? 21.5 : limping ? 14 : cuffed ? 11.5 : 15.5;
     const bob = moving
-      ? Math.abs(Math.sin(t)) * (limping ? 2.6 : running ? 3 : 2.2)
+      ? Math.abs(Math.sin(t)) * (limping ? 2.6 : running ? 3 : cuffed ? 1.4 : 2.2)
       : Math.sin(this.game.time * 1.7 + this.id * 1.3) * 0.9;
     const pelvisX = x;
-    const pelvisY = fy - (limping ? 46.2 : 47) - bob;
-    let lean = dir * (running ? 8 : limping ? 5.5 : moving ? 2.4 : 1.0);
+    const pelvisY = fy - (limping ? 46.2 : menacing ? 44.6 : 47) - bob;
+    let lean = dir * (running ? 8 : limping ? 5.5 : menacing ? 7.5 : cuffed ? 1.5 : moving ? 2.4 : 1.0);
     if (limping) lean += Math.sin(t) * 2.3;
+    if (cuffed) lean -= dir * (Math.sin(t) * 0.8 + 1.2);
     const chest = { x: pelvisX + lean, y: pelvisY - 31 };
     const neck = { x: chest.x + dir * 1.2, y: chest.y - 9 };
     const head = {
@@ -242,7 +265,16 @@ export class Ragdoll {
       const sh = { x: chest.x + dir * (isFront ? 3.2 : -3.2), y: chest.y + 2 };
       let a1;
       let bend;
-      if (running) {
+      if (running && this.panicked) {
+        // Arms flailing overhead while fleeing.
+        a1 = 2.4 + (isFront ? 0.12 : -0.1) + Math.sin(t * 2.1 + (isFront ? 0 : Math.PI)) * 0.22;
+        bend = 0.3;
+      } else if (menacing) {
+        // Grabby hands reaching forward.
+        const wave = Math.sin(this.game.time * 9 + this.id + (isFront ? 0 : 1.3));
+        a1 = 1.15 + (isFront ? 0.12 : -0.08) + wave * 0.16;
+        bend = 0.56 + wave * 0.18;
+      } else if (running) {
         a1 = -0.08 + Math.sin(t + (isFront ? Math.PI : 0)) * 0.95;
         bend = 1.1;
       } else if (limping) {
@@ -271,6 +303,19 @@ export class Ragdoll {
     const armF = armFor(true);
     pts[4] = armB.sh; pts[5] = armB.el; pts[6] = armB.ha;
     pts[7] = armF.sh; pts[8] = armF.el; pts[9] = armF.ha;
+    if (cuffed) {
+      // Hands cuffed behind the back.
+      const cuffArm = (isFront) => {
+        const sh = { x: chest.x + dir * (isFront ? 2.8 : -2.8), y: chest.y + 2.6 };
+        const el = { x: chest.x - dir * (isFront ? 12.2 : 15.4), y: chest.y + 12.4 + (isFront ? 1.6 : 0) };
+        const ha = { x: pelvisX - dir * (isFront ? 10.4 : 14.2), y: pelvisY - 1.2 + (isFront ? 2.2 : 0) };
+        return { sh, el, ha };
+      };
+      const cB = cuffArm(false);
+      const cF = cuffArm(true);
+      pts[4] = cB.sh; pts[5] = cB.el; pts[6] = cB.ha;
+      pts[7] = cF.sh; pts[8] = cF.el; pts[9] = cF.ha;
+    }
     return pts;
   }
 
@@ -371,6 +416,12 @@ export class Ragdoll {
     this.grabbed = false;
     this.grabIdx = -1;
     this.getupFrom = null;
+    this.panicked = false;
+    this.panicTimer = 0;
+    if (this.beingRobbedBy) {
+      if (this.beingRobbedBy.victim === this) this.beingRobbedBy.victim = null;
+      this.beingRobbedBy = null;
+    }
     this.bubble && (this.bubble = null);
   }
 
@@ -573,7 +624,9 @@ export class Ragdoll {
     this.holdStill = false;
     this.cross = null;
     this.bubble = null;
-    const critical = this.isResponder ? false : !!(opts.critical ?? (power > 235 || this.critical || chance(0.32)));
+    this.panicked = false;
+    this.panicTimer = 0;
+    const critical = (this.isResponder || this.cuffed || this.arrested) ? false : !!(opts.critical ?? (power > 235 || this.critical || chance(0.32)));
     this.critical = critical;
     this.needsHelp = critical;
     this.injury = clamp(this.injury + power / 430 + 0.18, 0.25, 1);
@@ -600,7 +653,9 @@ export class Ragdoll {
     this.holdStill = false;
     this.cross = null;
     this.bubble = null;
-    const critical = this.isResponder ? false : !!(opts.critical ?? (chance(0.24) || this.critical));
+    this.panicked = false;
+    this.panicTimer = 0;
+    const critical = (this.isResponder || this.cuffed || this.arrested) ? false : !!(opts.critical ?? (chance(0.24) || this.critical));
     this.critical = critical;
     this.needsHelp = critical;
     this.injury = clamp(this.injury + 0.34, 0.25, 0.95);
@@ -618,11 +673,13 @@ export class Ragdoll {
   }
 
   receiveTreatment(healer) {
-    if (this.removed) return;
+    if (this.removed || this.cuffed) return;
     this.bandaged = true;
     this.critical = false;
     this.needsHelp = false;
     this.holdStill = false;
+    this.panicked = false;
+    this.panicTimer = 0;
     if (!this.bandagePart) this.bandagePart = pick(['head', 'arm', 'leg']);
     this.bandageTimer = 48;
     this.injury = clamp(Math.max(this.injury, 0.28), 0.28, 0.6);
@@ -752,6 +809,7 @@ export class Ragdoll {
   update(dt, time) {
     if (this.removed) return;
     if (this.hitCooldown > 0) this.hitCooldown = Math.max(0, this.hitCooldown - dt);
+    if (this.robCooldown > 0) this.robCooldown = Math.max(0, this.robCooldown - dt);
     if (this.bubble) {
       this.bubble.t += dt;
       if (this.bubble.t >= this.bubble.ttl) this.bubble = null;
@@ -817,14 +875,37 @@ export class Ragdoll {
       return;
     }
 
-    // Responder AI takes over their own movement and poses.
-    if (this.isResponder) {
-      if (this.state === 'treat') {
-        this.pts = this.computePose('treat');
-      } else if (this.state !== 'run' && this.state !== 'walk') {
-        this.pts = this.computePose(this.state === 'idle' ? 'idle' : 'idle');
+    // Terrorised pedestrians scatter with their arms in the air.
+    if (this.panicTimer > 0 && !this.isResponder && !this.isSuspect) {
+      this.panicTimer = Math.max(0, this.panicTimer - dt);
+      if (this.panicTimer > 0) {
+        this.panicked = true;
+        this.cross = null;
+        let pdir = this.panicFromX != null ? (this.x >= this.panicFromX ? 1 : -1) : (this.dir || 1);
+        if (this.x < 74) pdir = 1;
+        else if (this.x > WORLD.W - 74) pdir = -1;
+        this.dir = pdir;
+        this.state = 'run';
+        this.x = clamp(this.x + pdir * 104 * dt, 40, WORLD.W - 40);
+        this.depthY += clamp(646 - this.depthY, -90 * dt, 90 * dt);
+        this.phase += dt * 13.5;
+        this.pts = this.computePose('run');
+        return;
+      }
+      this.panicked = false;
+      if (this.state === 'run') this.state = this.injury > 0.15 ? 'limp' : 'walk';
+      // Keep their stroll range around wherever they fled to, so they don't teleport home.
+      this.homeMin = clamp(Math.min(this.homeMin, this.x - 150), 46, WORLD.W - 46);
+      this.homeMax = clamp(Math.max(this.homeMax, this.x + 150), 46, WORLD.W - 46);
+    }
+
+    // Responder and suspect AI takes over their own movement and poses.
+    if (this.isResponder || this.isSuspect) {
+      const mode = this.state;
+      if (mode === 'treat' || mode === 'run' || mode === 'walk' || mode === 'limp' || mode === 'menace' || mode === 'cuffed') {
+        this.pts = this.computePose(mode);
       } else {
-        this.pts = this.computePose(this.state);
+        this.pts = this.computePose('idle');
       }
       return;
     }
