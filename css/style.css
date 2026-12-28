@@ -1,0 +1,324 @@
+/* ------------------------------------------------------------------
+   Flappy Bird — pixel tribute
+   Self-hosted pixel fonts (SIL Open Font License, see assets/fonts)
+------------------------------------------------------------------- */
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("../assets/fonts/PixelifySans.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Press Start 2P";
+  src: url("../assets/fonts/PressStart2P-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --plum: #543847;
+  --cream: #fff8df;
+  --sky: #4ec0ca;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: #2b95a3;
+  color: var(--plum);
+  font-family: "Pixelify Sans", "Trebuchet MS", ui-rounded, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button {
+  font: inherit;
+}
+
+.page {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: #4ec0ca;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.1) 1px, transparent 1.35px),
+    radial-gradient(ellipse 760px 560px at 50% 40%, rgba(255, 246, 196, 0.3), rgba(255, 246, 196, 0) 66%),
+    linear-gradient(180deg, #1f8292 0%, #34a4b3 24%, #4ec0ca 48%, #75d2d7 72%, #c6e8d2 89%, #f0e2a9 100%);
+  background-size: 12px 12px, 100% 100%, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat;
+}
+
+/* ---------------- ambient pixel sky for desktop / tablet ---------------- */
+.ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ambient-cloud {
+  position: absolute;
+  height: auto;
+  color: #f2fbe2;
+  filter: drop-shadow(0 6px 0 rgba(25, 91, 102, 0.09));
+  animation: cloud-drift 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.cloud-a {
+  top: 11vh;
+  left: 5vw;
+  width: clamp(180px, 20vw, 292px);
+  opacity: 0.62;
+}
+
+.cloud-b {
+  top: 17vh;
+  right: 6vw;
+  width: clamp(150px, 16vw, 236px);
+  opacity: 0.46;
+  animation-duration: 23s;
+  animation-delay: -7s;
+}
+
+.cloud-c {
+  top: 52vh;
+  left: 10vw;
+  width: clamp(116px, 12vw, 182px);
+  opacity: 0.3;
+  animation-duration: 26s;
+  animation-delay: -12s;
+}
+
+.cloud-d {
+  top: 53vh;
+  right: 11vw;
+  width: clamp(130px, 14vw, 212px);
+  opacity: 0.3;
+  animation-duration: 21s;
+  animation-delay: -4s;
+}
+
+@keyframes cloud-drift {
+  from {
+    transform: translate3d(-12px, 0, 0);
+  }
+  to {
+    transform: translate3d(18px, 0, 0);
+  }
+}
+
+/* A strip of the game's world grounds the page on wide screens. */
+.ambient::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 56px;
+  background-color: #ded895;
+  background-image:
+    linear-gradient(#543847, #543847),
+    linear-gradient(#e4fd8b, #e4fd8b),
+    repeating-linear-gradient(118deg, #9ce659 0 7px, #73bf2e 7px 14px),
+    linear-gradient(#558022, #558022),
+    linear-gradient(#d7a84c, #d7a84c),
+    linear-gradient(180deg, rgba(255, 252, 225, 0.35), rgba(160, 146, 86, 0.12));
+  background-repeat: no-repeat;
+  background-position: 0 0, 0 2px, 0 4px, 0 15px, 0 17px, 0 19px;
+  background-size: 100% 2px, 100% 2px, 100% 11px, 100% 2px, 100% 2px, 100% calc(100% - 19px);
+}
+
+/* ---------------- stage + game frame ---------------- */
+.stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 14px 16px 8px;
+}
+
+.game-frame {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  position: relative;
+  width: auto;
+  height: min(calc(100dvh - 58px), calc((100vw - 32px) * 16 / 9), 980px);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  background: #4ec0ca;
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 4px #543847,
+    0 0 0 7px rgba(255, 248, 220, 0.88),
+    0 28px 56px rgba(11, 50, 61, 0.42),
+    0 9px 18px rgba(11, 50, 61, 0.32);
+  touch-action: none;
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #4ec0ca;
+  outline: none;
+  touch-action: none;
+}
+
+.hit-layer {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.hit-btn {
+  position: absolute;
+  display: block;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  outline: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hit-btn[hidden] {
+  display: none;
+}
+
+.hit-btn:focus-visible {
+  outline: 3px solid #fff9d8;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgba(84, 56, 71, 0.82);
+}
+
+.page-footer {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 12px 4px;
+  overflow: hidden;
+  color: #5c4a36;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(255, 253, 240, 0.5);
+  pointer-events: none;
+}
+
+.footer-dot {
+  opacity: 0.55;
+}
+
+/* ---------------- accessibility helpers ---------------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------------- phones: edge-to-edge play ---------------- */
+@media (max-width: 640px) and (orientation: portrait) and (max-aspect-ratio: 9 / 16) {
+  .ambient {
+    display: none;
+  }
+
+  .stage {
+    display: block;
+    padding: 0;
+  }
+
+  .game-frame {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .page-footer {
+    display: none;
+  }
+}
+
+/* Narrow portrait tablets / small windows: hide ambient clutter. */
+@media (max-width: 900px) {
+  .ambient-cloud {
+    opacity: 0.24;
+  }
+}
+
+/* Short landscape phones: fill height, drop chrome. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .ambient {
+    display: none;
+  }
+
+  .stage {
+    padding: 8px 12px;
+  }
+
+  .game-frame {
+    height: min(calc(100dvh - 16px), calc((100vw - 24px) * 16 / 9));
+    border-radius: 12px;
+  }
+
+  .page-footer {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-cloud {
+    animation: none;
+  }
+}
